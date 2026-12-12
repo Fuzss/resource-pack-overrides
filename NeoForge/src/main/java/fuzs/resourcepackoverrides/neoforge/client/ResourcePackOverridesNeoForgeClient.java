@@ -5,6 +5,7 @@ import fuzs.resourcepackoverrides.common.client.handler.PackActionsHandler;
 import fuzs.resourcepackoverrides.neoforge.data.client.ModLanguageProvider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
+import net.minecraft.data.PackOutput;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -24,10 +25,7 @@ public class ResourcePackOverridesNeoForgeClient {
 
     private static void registerLoadingHandlers(IEventBus eventBus) {
         eventBus.addListener((final GatherDataEvent.Client event) -> {
-            event.getGenerator()
-                    .addProvider(true,
-                            new ModLanguageProvider(ResourcePackOverrides.MOD_ID,
-                                    event.getGenerator().getPackOutput()));
+            event.addProvider((PackOutput output) -> new ModLanguageProvider(ResourcePackOverrides.MOD_ID, output));
         });
     }
 
@@ -36,10 +34,7 @@ public class ResourcePackOverridesNeoForgeClient {
             if (event.getScreen() instanceof PackSelectionScreen screen) {
                 PackActionsHandler.onBeforeRenderScreen(screen.getMinecraft(),
                         screen,
-                        event.getGuiGraphics(),
-                        event.getMouseX(),
-                        event.getMouseY(),
-                        event.getPartialTick());
+                        event.getGuiGraphics());
             }
         });
         eventBus.addListener((final ScreenEvent.KeyPressed.Post event) -> {

@@ -2,6 +2,7 @@ package fuzs.resourcepackoverrides.neoforge;
 
 import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
 import net.minecraft.DetectedVersion;
+import net.minecraft.data.PackOutput;
 import net.minecraft.data.metadata.PackMetadataGenerator;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
@@ -22,15 +23,14 @@ public class ResourcePackOverridesNeoForge {
     private static void registerLoadingHandlers(IEventBus eventBus) {
         eventBus.addListener((final GatherDataEvent.Client event) -> {
             // Set only the major version here to stay compatible across different minor Minecraft versions.
-            event.getGenerator()
-                    .addProvider(true,
-                            new PackMetadataGenerator(event.getGenerator()
-                                    .getPackOutput()).add(PackMetadataSection.SERVER_TYPE,
-                                    new PackMetadataSection(Component.literal(event.getModContainer()
-                                            .getModInfo()
-                                            .getDescription()),
-                                            PackFormat.of(DetectedVersion.BUILT_IN.packVersion(PackType.SERVER_DATA)
-                                                    .major()).minorRange())));
+            event.addProvider((PackOutput output) -> {
+                return new PackMetadataGenerator(output).add(PackMetadataSection.SERVER_TYPE,
+                        new PackMetadataSection(Component.literal(event.getModContainer()
+                                .getModInfo()
+                                .getDescription()),
+                                PackFormat.of(DetectedVersion.BUILT_IN.packVersion(PackType.SERVER_DATA)
+                                        .major()).minorRange()));
+            });
         });
     }
 }

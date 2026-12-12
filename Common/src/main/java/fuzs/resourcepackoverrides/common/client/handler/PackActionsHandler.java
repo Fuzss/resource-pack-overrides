@@ -30,8 +30,8 @@ public class PackActionsHandler {
         boolean execute(Minecraft minecraft, PackSelectionScreen screen) {
             MouseHandler mouseHandler = minecraft.mouseHandler;
             Window window = minecraft.getWindow();
-            int mouseX = (int) (mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth());
-            int mouseY = (int) (mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight());
+            int mouseX = (int) mouseHandler.getScaledXPos(window);
+            int mouseY = (int) mouseHandler.getScaledYPos(window);
             Optional<String> hoveredPackId = getHoveredPackId(screen, mouseX, mouseY);
             hoveredPackId.ifPresent(minecraft.keyboardHandler::setClipboard);
             return hoveredPackId.isPresent();
@@ -77,8 +77,10 @@ public class PackActionsHandler {
                     Int2ObjectOpenHashMap::new));
     private static boolean debugTooltips;
 
-    public static void onBeforeRenderScreen(Minecraft minecraft, PackSelectionScreen screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public static void onBeforeRenderScreen(Minecraft minecraft, PackSelectionScreen screen, GuiGraphicsExtractor guiGraphics) {
         if (debugTooltips && screen.model.repository == minecraft.getResourcePackRepository()) {
+            int mouseX = guiGraphics.mouseX();
+            int mouseY = guiGraphics.mouseY();
             getHoveredPackId(screen, mouseX, mouseY).map(Component::literal).ifPresent((Component component) -> {
                 ClientTooltipComponent clientTooltipComponent = ClientTooltipComponent.create(component.getVisualOrderText());
                 // Fabric Api adds a tooltip to resource packs with text going out of bounds, so we render our debug tooltip above, just as bundles do.
@@ -89,7 +91,7 @@ public class PackActionsHandler {
                                 15 : 0),
                         DefaultTooltipPositioner.INSTANCE,
                         null,
-                        false);
+                        0);
             });
         }
     }

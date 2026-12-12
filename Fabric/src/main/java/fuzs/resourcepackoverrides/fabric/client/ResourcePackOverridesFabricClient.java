@@ -23,13 +23,10 @@ public class ResourcePackOverridesFabricClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((Minecraft client, Screen screen, int scaledWidth, int scaledHeight) -> {
             if (screen instanceof PackSelectionScreen) {
                 ScreenEvents.afterExtract(screen)
-                        .register((Screen packSelectionScreen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) -> {
+                        .register((Screen packSelectionScreen, GuiGraphicsExtractor guiGraphics) -> {
                             PackActionsHandler.onBeforeRenderScreen(Screens.getMinecraft(packSelectionScreen),
                                     (PackSelectionScreen) packSelectionScreen,
-                                    guiGraphics,
-                                    mouseX,
-                                    mouseY,
-                                    partialTick);
+                                    guiGraphics);
                         });
                 ScreenKeyboardEvents.afterKeyPress(screen).register((Screen packSelectionScreen, KeyEvent keyEvent) -> {
                     PackActionsHandler.onAfterKeyPressed(Screens.getMinecraft(packSelectionScreen),

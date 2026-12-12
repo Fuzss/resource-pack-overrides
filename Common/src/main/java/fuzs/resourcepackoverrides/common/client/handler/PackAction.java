@@ -8,7 +8,6 @@ import net.minecraft.client.gui.components.toasts.TutorialToast;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import org.jspecify.annotations.Nullable;
 
 public abstract class PackAction {
@@ -74,7 +73,7 @@ public abstract class PackAction {
             }
 
             if (this.pressTime < 20) {
-                this.toast.updateProgress(Mth.clamp(this.pressTime / 20.0F, 0.0F, 1.0F));
+                this.toast.updateProgress(Math.clamp(this.pressTime / 20.0F, 0.0F, 1.0F));
             } else if (!this.wasExecuted && minecraft.gui.screen() instanceof PackSelectionScreen screen
                     && screen.model.repository == minecraft.getResourcePackRepository()) {
                 if (this.execute(minecraft, screen)) {

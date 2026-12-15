@@ -1,0 +1,14 @@
+{
+  "pack_action.resourcepackoverrides.copy_id.description": "按住 %s 复制",
+  "pack_action.resourcepackoverrides.copy_id.success": "已复制！",
+  "pack_action.resourcepackoverrides.copy_id.title": "复制资源包 ID",
+  "pack_action.resourcepackoverrides.reload_settings.description": "按住 %s 重新加载",
+  "pack_action.resourcepackoverrides.reload_settings.success": "已重新加载！",
+  "pack_action.resourcepackoverrides.reload_settings.title": "重新加载设置",
+  "pack_action.resourcepackoverrides.restore_defaults.description": "按住 %s 恢复",
+  "pack_action.resourcepackoverrides.restore_defaults.success": "已恢复！",
+  "pack_action.resourcepackoverrides.restore_defaults.title": "恢复默认资源包",
+  "pack_action.resourcepackoverrides.toggle_debug.description": "按住 %s 切换",
+  "pack_action.resourcepackoverrides.toggle_debug.success": "已切换！",
+  "pack_action.resourcepackoverrides.toggle_debug.title": "切换资源包 ID 显示"
+}

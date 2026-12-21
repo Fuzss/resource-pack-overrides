@@ -1,6 +1,6 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
-import fuzs.resourcepackoverrides.common.config.ResourceOverridesManager;
+import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.repository.PackRepository;
 import org.spongepowered.asm.mixin.Final;
@@ -23,6 +23,7 @@ abstract class MinecraftMixin {
     public void clearResourcePacksOnError(CallbackInfo callback) {
         // Instead of setting an empty selection, set our default packs.
         // Default packs will return empty if this fails too often (more than 5 times by default).
-        this.resourcePackRepository.setSelected(ResourceOverridesManager.getDefaultResourcePacks(true));
+        this.resourcePackRepository.setSelected(PackConfigLoader.getDefaultResourcePacks(true,
+                this.resourcePackRepository.getAvailableIds()));
     }
 }

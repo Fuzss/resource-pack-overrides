@@ -1,6 +1,6 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
-import fuzs.resourcepackoverrides.common.config.ResourceOverridesManager;
+import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
 import net.minecraft.client.Options;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -38,25 +38,20 @@ abstract class OptionsMixin {
         this.resourcePackOverrides$wasEmpty = this.resourcePacks.isEmpty();
     }
 
-    @Inject(method = "load", at = @At("RETURN"))
-    private void load$2(CallbackInfo callback) {
+    @Inject(method = "loadSelectedResourcePacks", at = @At("HEAD"))
+    public void loadSelectedResourcePacks(PackRepository resourcePackList, CallbackInfo callback) {
         // Add built-in resource packs if they are enabled by default only if the options file is blank.
         // Don't check on resource packs list being empty directly as it has already been altered by Fabric Api.
         if (this.resourcePackOverrides$wasEmpty) {
-            List<String> defaultResourcePacks = ResourceOverridesManager.getDefaultResourcePacks(false);
+            this.resourcePackOverrides$wasEmpty = false;
+            List<String> defaultResourcePacks = PackConfigLoader.getDefaultResourcePacks(false,
+                    resourcePackList.getAvailableIds());
             // If we provide an ordering for already present packs (from Fabric Api) then apply our order instead of the existing one.
             this.resourcePacks.removeAll(defaultResourcePacks);
             this.resourcePacks.addAll(defaultResourcePacks);
-        }
-    }
-
-    @Inject(method = "loadSelectedResourcePacks", at = @At("HEAD"))
-    public void loadSelectedResourcePacks(PackRepository resourcePackList, CallbackInfo callback) {
-        // We need to add incompatible packs that are enabled by default to the incompatible list, otherwise they are removed here.
-        // This cannot be done earlier as the pack repository is still empty.
-        if (this.resourcePackOverrides$wasEmpty) {
-            this.resourcePackOverrides$wasEmpty = false;
-            for (String packName : ResourceOverridesManager.getDefaultResourcePacks(false)) {
+            // We need to add incompatible packs that are enabled by default to the incompatible list, otherwise they are removed here.
+            // This cannot be done earlier as the pack repository is still empty.
+            for (String packName : defaultResourcePacks) {
                 Pack pack = resourcePackList.getPack(packName);
                 if (pack == null && !packName.startsWith("file/")) {
                     pack = resourcePackList.getPack("file/" + packName);

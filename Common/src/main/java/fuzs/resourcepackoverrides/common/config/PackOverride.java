@@ -35,14 +35,19 @@ public record PackOverride(Optional<Component> title,
                 .apply(instance, PackOverride::new);
     });
 
+    public Optional<PackSelectionMode> effectiveSelection() {
+        if (this.fixedPosition.orElse(false)) {
+            return Optional.of(PackSelectionMode.ALWAYS_ON);
+        }
+
+        return this.selection;
+    }
+
     public PackOverride merge(PackOverride other) {
         Optional<Pack.Position> defaultPosition =
                 other.defaultPosition.isPresent() ? other.defaultPosition : this.defaultPosition;
         Optional<Boolean> fixedPosition = other.fixedPosition.isPresent() ? other.fixedPosition : this.fixedPosition;
         Optional<PackSelectionMode> selection = other.selection.isPresent() ? other.selection : this.selection;
-        if (fixedPosition.orElse(false)) {
-            selection = Optional.of(PackSelectionMode.ALWAYS_ON);
-        }
 
         return new PackOverride(other.title.isPresent() ? other.title : this.title,
                 other.description.isPresent() ? other.description : this.description,

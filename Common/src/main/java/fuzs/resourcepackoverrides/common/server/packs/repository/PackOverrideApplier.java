@@ -25,7 +25,7 @@ public final class PackOverrideApplier {
                     pack.location.knownPackInfo());
         }
 
-        boolean required = override.selection().map((PackSelectionMode selection) -> {
+        boolean required = override.effectiveSelection().map((PackSelectionMode selection) -> {
             return selection == PackSelectionMode.ALWAYS_ON;
         }).orElse(pack.isRequired());
         Pack.Position defaultPosition = override.defaultPosition().orElse(pack.getDefaultPosition());
@@ -38,15 +38,9 @@ public final class PackOverrideApplier {
         Component description = override.description().orElse(pack.getDescription());
         PackCompatibility compatibility =
                 override.forceCompatible().orElse(false) ? PackCompatibility.COMPATIBLE : pack.getCompatibility();
-        boolean hidden = override.hidden().orElse(ClientAbstractions.INSTANCE.isPackHidden(pack));
         if (!Objects.equals(description, pack.getDescription()) || !Objects.equals(compatibility,
-                pack.getCompatibility()) || hidden != ClientAbstractions.INSTANCE.isPackHidden(pack)) {
-            pack.metadata = ClientAbstractions.INSTANCE.createPackInfo(description,
-                    compatibility,
-                    pack.getRequestedFeatures(),
-                    pack.metadata.overlays(),
-                    hidden);
-            ClientAbstractions.INSTANCE.setPackHidden(pack, hidden);
+                pack.getCompatibility())) {
+            pack.metadata = ClientAbstractions.INSTANCE.createPackMetadata(description, compatibility, pack.metadata);
         }
     }
 }

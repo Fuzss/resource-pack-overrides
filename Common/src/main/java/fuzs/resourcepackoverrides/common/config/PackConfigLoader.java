@@ -45,14 +45,17 @@ public final class PackConfigLoader {
         write(config);
     }
 
-    public static List<String> getDefaultResourcePacks(boolean failed, Collection<String> availableIds) {
-        PackOverridesConfig config = get();
-        if (failed && ++failedReloads > config.failedReloadsPerSession()
-                .orElse(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION)) {
-            return List.of();
-        }
+    public static List<String> getDefaultResourcePacks(Collection<String> availableIds) {
+        return get().resolveDefaultPacks(availableIds);
+    }
 
-        return config.resolveDefaultPacks(availableIds);
+    public static void incrementFailedReloads() {
+        failedReloads++;
+    }
+
+    public static boolean isFailedReloadLimitExceeded() {
+        return failedReloads > get().failedReloadsPerSession()
+                .orElse(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION);
     }
 
     private static PackOverridesConfig load() {

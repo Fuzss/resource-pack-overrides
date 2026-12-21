@@ -2,11 +2,11 @@ package fuzs.resourcepackoverrides.common.config;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import fuzs.resourcepackoverrides.common.util.CodecExtras;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.packs.repository.Pack;
 
-import java.util.Locale;
 import java.util.Optional;
 
 public record PackOverride(Optional<Component> title,
@@ -23,15 +23,7 @@ public record PackOverride(Optional<Component> title,
             Optional.empty(),
             Optional.empty(),
             Optional.empty());
-    private static final Codec<Pack.Position> POSITION_CODEC = Codec.stringResolver((Pack.Position position) -> {
-        return position.name().toLowerCase(Locale.ROOT);
-    }, (String name) -> {
-        return switch (name) {
-            case "top" -> Pack.Position.TOP;
-            case "bottom" -> Pack.Position.BOTTOM;
-            default -> throw new UnsupportedOperationException();
-        };
-    });
+    private static final Codec<Pack.Position> POSITION_CODEC = CodecExtras.fromEnum(Pack.Position::values);
     public static final Codec<PackOverride> CODEC = RecordCodecBuilder.create((RecordCodecBuilder.Instance<PackOverride> instance) -> {
         return instance.group(ComponentSerialization.CODEC.optionalFieldOf("title").forGetter(PackOverride::title),
                         ComponentSerialization.CODEC.optionalFieldOf("description").forGetter(PackOverride::description),

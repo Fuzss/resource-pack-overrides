@@ -31,6 +31,7 @@ public final class PackConfigLoader {
         if (config == null) {
             config = load();
         }
+
         return config;
     }
 
@@ -50,6 +51,7 @@ public final class PackConfigLoader {
                 .orElse(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION)) {
             return List.of();
         }
+
         return config.resolveDefaultPacks(availableIds);
     }
 
@@ -59,6 +61,7 @@ public final class PackConfigLoader {
             write(PackOverridesConfig.DEFAULT);
             return PackOverridesConfig.DEFAULT;
         }
+
         try (BufferedReader reader = Files.newBufferedReader(path)) {
             JsonElement jsonElement = GsonHelper.parse(reader);
             return PackOverridesConfig.CODEC.parse(JsonOps.INSTANCE, jsonElement)

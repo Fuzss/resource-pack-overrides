@@ -25,7 +25,7 @@ public class ResourcePackOverridesNeoForgeClient {
 
     private static void registerLoadingHandlers(IEventBus eventBus) {
         eventBus.addListener((final GatherDataEvent.Client event) -> {
-            event.addProvider((PackOutput output) -> new ModLanguageProvider(ResourcePackOverrides.MOD_ID, output));
+            event.addProvider((PackOutput output) -> new ModLanguageProvider(output));
         });
     }
 

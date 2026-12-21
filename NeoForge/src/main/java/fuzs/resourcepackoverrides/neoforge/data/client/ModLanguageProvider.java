@@ -10,8 +10,8 @@ import java.util.Objects;
 
 public class ModLanguageProvider extends LanguageProvider {
 
-    public ModLanguageProvider(String modId, PackOutput packOutput) {
-        super(packOutput, modId, "en_us");
+    public ModLanguageProvider(PackOutput packOutput) {
+        super(packOutput, "en_us");
     }
 
     @Override

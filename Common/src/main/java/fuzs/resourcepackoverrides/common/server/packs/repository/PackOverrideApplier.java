@@ -1,7 +1,6 @@
 package fuzs.resourcepackoverrides.common.server.packs.repository;
 
-import fuzs.resourcepackoverrides.common.config.PackOverride;
-import fuzs.resourcepackoverrides.common.config.PackSelectionMode;
+import fuzs.resourcepackoverrides.common.config.ResolvedPackOverride;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -17,7 +16,7 @@ public final class PackOverrideApplier {
         // NO-OP
     }
 
-    public static void apply(Pack pack, PackOverride override) {
+    public static void apply(Pack pack, ResolvedPackOverride override) {
         if (override.title().isPresent() && !Objects.equals(override.title().get(), pack.getTitle())) {
             pack.location = new PackLocationInfo(pack.location.id(),
                     override.title().get(),
@@ -25,9 +24,7 @@ public final class PackOverrideApplier {
                     pack.location.knownPackInfo());
         }
 
-        boolean required = override.effectiveSelection().map((PackSelectionMode selection) -> {
-            return selection == PackSelectionMode.ALWAYS_ON;
-        }).orElse(pack.isRequired());
+        boolean required = override.required().orElse(pack.isRequired());
         Pack.Position defaultPosition = override.defaultPosition().orElse(pack.getDefaultPosition());
         boolean fixedPosition = override.fixedPosition().orElse(pack.isFixedPosition());
         if (required != pack.isRequired() || defaultPosition != pack.getDefaultPosition()
@@ -36,8 +33,7 @@ public final class PackOverrideApplier {
         }
 
         Component description = override.description().orElse(pack.getDescription());
-        PackCompatibility compatibility =
-                override.forceCompatible().orElse(false) ? PackCompatibility.COMPATIBLE : pack.getCompatibility();
+        PackCompatibility compatibility = override.compatibility().orElse(pack.getCompatibility());
         if (!Objects.equals(description, pack.getDescription()) || !Objects.equals(compatibility,
                 pack.getCompatibility())) {
             pack.metadata = ClientAbstractions.INSTANCE.createPackMetadata(description, compatibility, pack.metadata);

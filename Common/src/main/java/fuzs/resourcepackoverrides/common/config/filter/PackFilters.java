@@ -23,8 +23,7 @@ public final class PackFilters {
             .xmap((Either<String, PackFilter> either) -> {
                 return either.map(NamePackFilter::new, Function.identity());
             }, (PackFilter packFilter) -> {
-                return packFilter instanceof NamePackFilter namePackFilter ? Either.left(namePackFilter.name()) :
-                        Either.right(packFilter);
+                return packFilter instanceof NamePackFilter(String name) ? Either.left(name) : Either.right(packFilter);
             });
 
     private PackFilters() {

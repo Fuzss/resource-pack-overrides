@@ -1,9 +1,9 @@
 package fuzs.resourcepackoverrides.common.server.packs.repository;
 
 import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
-import fuzs.resourcepackoverrides.common.config.PackOverride;
 import fuzs.resourcepackoverrides.common.config.PackOverridesConfig;
 import fuzs.resourcepackoverrides.common.config.PackSelectionMode;
+import fuzs.resourcepackoverrides.common.config.ResolvedPackOverride;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -34,8 +34,8 @@ public final class PackSelectionHandler {
                 continue;
             }
 
-            PackOverride override = config.resolveOverride(id);
-            if (override.effectiveSelection().orElse(PackSelectionMode.EDITABLE) == PackSelectionMode.ALWAYS_OFF) {
+            ResolvedPackOverride override = config.resolveOverride(id);
+            if (override.selection() == PackSelectionMode.ALWAYS_OFF) {
                 continue;
             }
 
@@ -53,10 +53,9 @@ public final class PackSelectionHandler {
         Map<String, List<String>> children = new HashMap<>();
         for (Pack pack : availablePacks.values()) {
             String id = pack.getId();
-            PackOverride override = config.resolveOverride(id);
+            ResolvedPackOverride override = config.resolveOverride(id);
             rules.put(id,
-                    new PackSelectionResolver.PackRule(toSelection(override.effectiveSelection()
-                            .orElse(PackSelectionMode.EDITABLE)),
+                    new PackSelectionResolver.PackRule(toSelection(override),
                             pack.getDefaultPosition() == Pack.Position.TOP,
                             pack.isFixedPosition()));
             List<Pack> packChildren = ClientAbstractions.INSTANCE.getChildren(pack);
@@ -92,8 +91,8 @@ public final class PackSelectionHandler {
         return childIds;
     }
 
-    private static PackSelectionResolver.Selection toSelection(PackSelectionMode selection) {
-        return switch (selection) {
+    private static PackSelectionResolver.Selection toSelection(ResolvedPackOverride override) {
+        return switch (override.selection()) {
             case ALWAYS_ON -> PackSelectionResolver.Selection.ALWAYS_ON;
             case ALWAYS_OFF -> PackSelectionResolver.Selection.ALWAYS_OFF;
             case EDITABLE -> PackSelectionResolver.Selection.EDITABLE;

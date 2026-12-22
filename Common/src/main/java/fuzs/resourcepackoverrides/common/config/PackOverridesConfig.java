@@ -41,7 +41,7 @@ public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
         packOverrides = List.copyOf(packOverrides);
     }
 
-    public PackOverride resolveOverride(String packId) {
+    public ResolvedPackOverride resolveOverride(String packId) {
         PackOverride override = PackOverride.EMPTY.merge(this.defaultOverrides.orElse(PackOverride.EMPTY));
         for (PackOverrideEntry entry : this.packOverrides) {
             if (entry.packs().stream().anyMatch(filter -> filter.matches(packId))) {
@@ -49,7 +49,7 @@ public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
             }
         }
 
-        return override;
+        return ResolvedPackOverride.from(override);
     }
 
     public List<String> resolveDefaultPacks(Collection<String> availableIds) {

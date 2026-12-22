@@ -49,6 +49,10 @@ public final class PackConfigLoader {
         return get().resolveDefaultPacks(availableIds);
     }
 
+    public static boolean isHidden(String packId) {
+        return get().resolveOverride(packId).isHidden();
+    }
+
     public static void incrementFailedReloads() {
         failedReloads++;
     }

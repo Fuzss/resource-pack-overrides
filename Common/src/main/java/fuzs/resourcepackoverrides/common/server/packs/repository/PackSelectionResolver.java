@@ -1,7 +1,6 @@
 package fuzs.resourcepackoverrides.common.server.packs.repository;
 
 import java.util.*;
-import java.util.function.Consumer;
 
 public final class PackSelectionResolver {
 
@@ -9,8 +8,34 @@ public final class PackSelectionResolver {
         // NO-OP
     }
 
-    public static List<String> resolve(Collection<String> availableIds, List<String> baseSelectedIds, List<String> defaultPackIds, Map<String, PackRule> rules, Map<String, List<String>> children, boolean includeConfiguredPacks, Consumer<String> warningConsumer) {
+    public static List<String> resolve(Collection<String> availableIds, List<String> baseSelectedIds, Map<String, PackRule> rules, Map<String, List<String>> children, boolean includeConfiguredPacks) {
         Set<String> available = new LinkedHashSet<>(availableIds);
+        Map<String, String> parentByChild = mapParentByChild(children);
+        Set<String> dropped = findDroppedPacks(available, rules, children);
+
+        List<String> anchors = new ArrayList<>();
+        Set<String> baseIds = new HashSet<>();
+        List<Segment> segments = buildSegments(baseSelectedIds, available, dropped, parentByChild, rules, anchors,
+                baseIds);
+
+        if (includeConfiguredPacks) {
+            assignAlwaysOnPacks(available, rules, dropped, parentByChild, anchors, baseIds, segments);
+        }
+
+        List<String> resolved = new ArrayList<>();
+        Set<String> resolvedIds = new HashSet<>();
+        for (int i = 0; i < segments.size(); i++) {
+            if (i > 0) {
+                addGroup(resolved, resolvedIds, anchors.get(i - 1), children, available, dropped);
+            }
+
+            resolveSegment(segments.get(i), resolved, resolvedIds, children, available, dropped);
+        }
+
+        return List.copyOf(resolved);
+    }
+
+    private static Map<String, String> mapParentByChild(Map<String, List<String>> children) {
         Map<String, String> parentByChild = new HashMap<>();
         for (Map.Entry<String, List<String>> entry : children.entrySet()) {
             for (String child : entry.getValue()) {
@@ -18,6 +43,10 @@ public final class PackSelectionResolver {
             }
         }
 
+        return parentByChild;
+    }
+
+    private static Set<String> findDroppedPacks(Set<String> available, Map<String, PackRule> rules, Map<String, List<String>> children) {
         Set<String> dropped = new HashSet<>();
         for (String id : available) {
             PackRule rule = rules.getOrDefault(id, PackRule.DEFAULT);
@@ -26,77 +55,76 @@ public final class PackSelectionResolver {
             }
         }
 
-        List<String> unlisted = new ArrayList<>();
-        Set<String> unlistedIds = new HashSet<>();
+        return dropped;
+    }
+
+    private static List<Segment> buildSegments(List<String> baseSelectedIds, Set<String> available, Set<String> dropped, Map<String, String> parentByChild, Map<String, PackRule> rules, List<String> anchors, Set<String> baseIds) {
+        List<Segment> segments = new ArrayList<>();
+        segments.add(new Segment());
         for (String id : baseSelectedIds) {
             if (!available.contains(id) || dropped.contains(id) || parentByChild.containsKey(id)
-                    || !unlistedIds.add(id)) {
+                    || !baseIds.add(id)) {
                 continue;
             }
 
-            unlisted.add(id);
-        }
-
-        List<String> listed = new ArrayList<>();
-        Set<String> listedIds = new HashSet<>();
-        if (includeConfiguredPacks) {
-            Set<String> seenDefaultIds = new HashSet<>();
-            for (String id : defaultPackIds) {
-                if (!available.contains(id) || parentByChild.containsKey(id) || !seenDefaultIds.add(id)) {
-                    continue;
-                }
-
-                PackRule rule = rules.getOrDefault(id, PackRule.DEFAULT);
-                if (rule.selection() == Selection.ALWAYS_OFF) {
-                    warningConsumer.accept("Pack " + id
-                            + " is configured as always off and in default_packs; ignoring default_packs entry");
-                    continue;
-                }
-
-                listed.add(id);
-                listedIds.add(id);
-            }
-
-            for (String id : listed) {
-                unlisted.removeAll(getGroup(id, children, available, dropped));
+            PackRule rule = rules.getOrDefault(id, PackRule.DEFAULT);
+            if (rule.fixed()) {
+                anchors.add(id);
+                segments.add(new Segment());
+            } else {
+                segments.getLast().base.add(id);
             }
         }
 
-        List<String> resolved = new ArrayList<>();
-        Set<String> resolvedIds = new HashSet<>();
-        for (String id : unlisted) {
-            addGroup(resolved, resolvedIds, id, children, available, dropped);
+        return segments;
+    }
+
+    private static void assignAlwaysOnPacks(Set<String> available, Map<String, PackRule> rules, Set<String> dropped, Map<String, String> parentByChild, List<String> anchors, Set<String> baseIds, List<Segment> segments) {
+        int topEdgeSegment = segments.size() - 1;
+        if (!anchors.isEmpty() && segments.get(topEdgeSegment).base.isEmpty()) {
+            topEdgeSegment--;
         }
 
-        if (includeConfiguredPacks) {
-            for (String id : available) {
-                if (dropped.contains(id) || parentByChild.containsKey(id) || listedIds.contains(id)
-                        || resolvedIds.contains(id)) {
-                    continue;
-                }
+        int bottomEdgeSegment = 0;
+        if (!anchors.isEmpty() && segments.get(bottomEdgeSegment).base.isEmpty()) {
+            bottomEdgeSegment++;
+        }
 
-                PackRule rule = rules.getOrDefault(id, PackRule.DEFAULT);
-                if (rule.selection() != Selection.ALWAYS_ON) {
-                    continue;
-                }
+        for (String id : available) {
+            if (dropped.contains(id) || parentByChild.containsKey(id) || baseIds.contains(id)) {
+                continue;
+            }
 
-                List<String> group = getGroup(id, children, available, dropped);
-                group.removeIf((String member) -> !resolvedIds.add(member));
-                if (rule.top()) {
-                    resolved.addAll(group);
-                } else {
-                    resolved.addAll(0, group);
-                }
+            PackRule rule = rules.getOrDefault(id, PackRule.DEFAULT);
+            if (rule.selection() != Selection.ALWAYS_ON) {
+                continue;
+            }
+
+            if (rule.top()) {
+                segments.get(topEdgeSegment).topNew.add(id);
+            } else {
+                segments.get(bottomEdgeSegment).bottomNew.add(id);
             }
         }
+    }
 
-        if (includeConfiguredPacks) {
-            for (int i = listed.size() - 1; i >= 0; i--) {
-                addGroup(resolved, resolvedIds, listed.get(i), children, available, dropped);
-            }
+    private static void resolveSegment(Segment segment, List<String> resolved, Set<String> resolvedIds, Map<String, List<String>> children, Set<String> available, Set<String> dropped) {
+        List<String> segmentOutput = new ArrayList<>();
+        for (String id : segment.bottomNew) {
+            List<String> group = getGroup(id, children, available, dropped);
+            group.removeIf((String member) -> !resolvedIds.add(member));
+            segmentOutput.addAll(0, group);
         }
 
-        return List.copyOf(resolved);
+        for (String id : segment.base) {
+            addGroup(segmentOutput, resolvedIds, id, children, available, dropped);
+        }
+
+        for (String id : segment.topNew) {
+            addGroup(segmentOutput, resolvedIds, id, children, available, dropped);
+        }
+
+        resolved.addAll(segmentOutput);
     }
 
     private static void addGroup(List<String> target, Set<String> included, String id, Map<String, List<String>> children, Set<String> available, Set<String> excluded) {
@@ -124,13 +152,19 @@ public final class PackSelectionResolver {
         }
     }
 
+    private static final class Segment {
+        private final List<String> base = new ArrayList<>();
+        private final List<String> topNew = new ArrayList<>();
+        private final List<String> bottomNew = new ArrayList<>();
+    }
+
     public enum Selection {
         ALWAYS_ON,
         ALWAYS_OFF,
         EDITABLE
     }
 
-    public record PackRule(Selection selection, boolean top) {
-        public static final PackRule DEFAULT = new PackRule(Selection.EDITABLE, false);
+    public record PackRule(Selection selection, boolean top, boolean fixed) {
+        public static final PackRule DEFAULT = new PackRule(Selection.EDITABLE, false, false);
     }
 }

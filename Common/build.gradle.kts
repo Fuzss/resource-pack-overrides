@@ -7,7 +7,9 @@ multiloader {
         clientMixin(
             "MinecraftMixin",
             "OptionsMixin",
-            "PackRepositoryMixin"
+            "PackRepositoryMixin",
+            "PackSelectionModelMixin",
+            "PackSelectionModelEntryBaseMixin"
         )
     }
 }

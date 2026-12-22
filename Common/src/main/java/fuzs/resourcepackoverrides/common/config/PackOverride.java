@@ -43,6 +43,11 @@ public record PackOverride(Optional<Component> title,
         return this.selection;
     }
 
+    public boolean isHidden() {
+        return this.hidden().orElse(false)
+                || this.effectiveSelection().orElse(PackSelectionMode.EDITABLE) == PackSelectionMode.ALWAYS_OFF;
+    }
+
     public PackOverride merge(PackOverride other) {
         Optional<Pack.Position> defaultPosition =
                 other.defaultPosition.isPresent() ? other.defaultPosition : this.defaultPosition;

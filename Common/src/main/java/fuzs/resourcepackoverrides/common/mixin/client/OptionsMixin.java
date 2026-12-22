@@ -1,11 +1,12 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
-import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
+import fuzs.resourcepackoverrides.common.server.packs.repository.PackSelectionHandler;
 import net.minecraft.client.Options;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -19,12 +20,36 @@ abstract class OptionsMixin {
     public List<String> resourcePacks;
     @Shadow
     public List<String> incompatibleResourcePacks;
+    @Unique
+    private boolean resourcePackOverrides$wasEmpty;
+
+    @Inject(method = "load", at = @At(value = "HEAD"))
+    public void load$captureWasEmptyBeforeRead(CallbackInfo callback) {
+        // Runs before options.txt file is read, value will remain if the file is not present and needs to generate first.
+        this.resourcePackOverrides$wasEmpty = this.resourcePacks.isEmpty();
+    }
+
+    @Inject(method = "load",
+            at = @At(value = "INVOKE",
+                     target = "Lnet/minecraft/client/KeyMapping;resetMapping()V",
+                     shift = At.Shift.AFTER))
+    public void load$captureWasEmptyAfterRead(CallbackInfo callback) {
+        // Runs after options.txt file is read, so will be skipped when it has not been generated yet.
+        this.resourcePackOverrides$wasEmpty = this.resourcePacks.isEmpty();
+    }
 
     @Inject(method = "loadSelectedResourcePacks", at = @At("HEAD"))
     public void loadSelectedResourcePacks$applyDefaultPacks(PackRepository resourcePackList, CallbackInfo callback) {
+        List<String> defaultPackIds = PackSelectionHandler.getDefaultSelection(resourcePackList);
+        if (this.resourcePackOverrides$wasEmpty) {
+            this.resourcePackOverrides$wasEmpty = false;
+            this.resourcePacks.removeAll(defaultPackIds);
+            this.resourcePacks.addAll(defaultPackIds);
+        }
+
         // We need to add incompatible packs that are enabled by default to the incompatible list, otherwise they are removed here.
         // This cannot be done earlier as the pack repository is still empty.
-        for (String packName : PackConfigLoader.getDefaultResourcePacks(resourcePackList.getAvailableIds())) {
+        for (String packName : defaultPackIds) {
             if (!this.resourcePacks.contains(packName)) {
                 continue;
             }

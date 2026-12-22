@@ -3,6 +3,7 @@ package fuzs.resourcepackoverrides.common.client.handler;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
+import fuzs.resourcepackoverrides.common.server.packs.repository.PackSelectionHandler;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -54,7 +55,8 @@ public class PackActionsHandler {
     public static final PackAction RESTORE_DEFAULTS_ACTION = new PackAction(InputConstants.KEY_T, "restore_defaults") {
         @Override
         boolean execute(Minecraft minecraft, PackSelectionScreen screen) {
-            minecraft.getResourcePackRepository().setSelected(Collections.emptyList());
+            minecraft.getResourcePackRepository().setSelected(PackSelectionHandler.getDefaultSelection(
+                    minecraft.getResourcePackRepository()));
             screen.model.selected.clear();
             screen.model.selected.addAll(minecraft.getResourcePackRepository().getSelectedPacks());
             Collections.reverse(screen.model.selected);

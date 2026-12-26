@@ -3,8 +3,10 @@ package fuzs.resourcepackoverrides.common.config;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
-import fuzs.resourcepackoverrides.common.config.filter.PackFilter;
-import fuzs.resourcepackoverrides.common.config.filter.PackFilters;
+import fuzs.resourcepackoverrides.common.config.pack.PackFilter;
+import fuzs.resourcepackoverrides.common.config.override.PackOverride;
+import fuzs.resourcepackoverrides.common.config.override.PackOverrideEntry;
+import fuzs.resourcepackoverrides.common.config.override.ResolvedPackOverride;
 import net.minecraft.util.ExtraCodecs;
 
 import java.util.*;
@@ -19,9 +21,9 @@ public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
             Optional.of(new PackOverride(Optional.empty(),
                     Optional.empty(),
                     Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
                     Optional.of(true),
-                    Optional.empty(),
-                    Optional.empty(),
                     Optional.empty())),
             List.of(),
             List.of());
@@ -29,7 +31,7 @@ public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
             ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("failed_reloads_per_session")
                     .forGetter(PackOverridesConfig::failedReloadsPerSession),
             PackOverride.CODEC.optionalFieldOf("default_overrides").forGetter(PackOverridesConfig::defaultOverrides),
-            PackFilters.CODEC.listOf()
+            PackFilter.CODEC.listOf()
                     .optionalFieldOf("default_packs", List.of())
                     .forGetter(PackOverridesConfig::defaultPacks),
             PackOverrideEntry.CODEC.listOf()

@@ -27,6 +27,11 @@ public class NeoForgeClientAbstractions implements ClientAbstractions {
     }
 
     @Override
+    public boolean isHidden(Pack pack) {
+        return pack.isHidden();
+    }
+
+    @Override
     public Pack.Metadata createPackMetadata(Component descriptionComponent, PackCompatibility packCompatibility, Pack.Metadata existingMetadata) {
         return new Pack.Metadata(descriptionComponent,
                 packCompatibility,

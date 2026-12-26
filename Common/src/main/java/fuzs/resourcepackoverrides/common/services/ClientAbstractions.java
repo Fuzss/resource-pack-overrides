@@ -16,6 +16,8 @@ public interface ClientAbstractions {
 
     List<Pack> getChildren(Pack pack);
 
+    boolean isHidden(Pack pack);
+
     Pack.Metadata createPackMetadata(Component descriptionComponent, PackCompatibility packCompatibility, Pack.Metadata existingMetadata);
 
     enum ModLoader {

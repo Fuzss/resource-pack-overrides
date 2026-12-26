@@ -50,7 +50,7 @@ public final class PackConfigLoader {
     }
 
     public static boolean isHidden(String packId) {
-        return get().resolveOverride(packId).isHidden();
+        return get().resolveOverride(packId).getPackSelection().isHidden();
     }
 
     public static void incrementFailedReloads() {

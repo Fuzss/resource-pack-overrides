@@ -1,0 +1,67 @@
+package fuzs.resourcepackoverrides.common.config.override;
+
+import fuzs.resourcepackoverrides.common.config.pack.PackPlacement;
+import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
+import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.PackLocationInfo;
+import net.minecraft.server.packs.PackSelectionConfig;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackCompatibility;
+
+import java.util.Objects;
+import java.util.Optional;
+
+public record ResolvedPackOverride(Optional<Component> title,
+                                   Optional<Component> description,
+                                   Optional<Pack.Position> defaultPosition,
+                                   Optional<PackPlacement> placement,
+                                   Optional<Boolean> fixedPosition,
+                                   Optional<PackCompatibility> compatibility,
+                                   Optional<PackSelection> selection) {
+    public static ResolvedPackOverride from(PackOverride override) {
+        Optional<PackCompatibility> compatibility =
+                override.forceCompatible().orElse(false) ? Optional.of(PackCompatibility.COMPATIBLE) : Optional.empty();
+        Optional<Boolean> fixedPosition =
+                override.unlockPosition().orElse(false) ? Optional.of(false) : Optional.empty();
+        return new ResolvedPackOverride(override.title(),
+                override.description(),
+                override.defaultPosition(),
+                override.placement(),
+                fixedPosition,
+                compatibility,
+                override.selection());
+    }
+
+    public PackSelection getPackSelection() {
+        return this.selection.orElse(PackSelection.Editable.DEFAULT);
+    }
+
+    public Optional<Boolean> isRequired() {
+        return this.selection.flatMap(PackSelection::isRequired);
+    }
+
+    public void apply(Pack pack) {
+        if (this.title().isPresent() && !Objects.equals(this.title().get(), pack.getTitle())) {
+            pack.location = new PackLocationInfo(pack.location.id(),
+                    this.title().get(),
+                    pack.location.source(),
+                    pack.location.knownPackInfo());
+        }
+
+        boolean required = this.isRequired().orElse(pack.isRequired());
+        Pack.Position defaultPosition = this.defaultPosition().orElse(pack.getDefaultPosition());
+        boolean fixedPosition = this.fixedPosition().orElse(pack.isFixedPosition());
+        if (required != pack.isRequired() || defaultPosition != pack.getDefaultPosition()
+                || fixedPosition != pack.isFixedPosition()) {
+            pack.selectionConfig = new PackSelectionConfig(required, defaultPosition, fixedPosition);
+        }
+
+        Component description = this.description().orElse(pack.getDescription());
+        PackCompatibility compatibility = this.compatibility().orElse(pack.getCompatibility());
+        if (!Objects.equals(description, pack.getDescription()) || !Objects.equals(compatibility,
+                pack.getCompatibility())) {
+            pack.metadata = ClientAbstractions.INSTANCE.createPackMetadata(description, compatibility, pack.metadata);
+        }
+    }
+}

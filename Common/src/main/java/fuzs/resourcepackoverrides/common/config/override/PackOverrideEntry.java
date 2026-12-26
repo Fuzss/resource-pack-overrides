@@ -1,16 +1,15 @@
-package fuzs.resourcepackoverrides.common.config;
+package fuzs.resourcepackoverrides.common.config.override;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import fuzs.resourcepackoverrides.common.config.filter.PackFilter;
-import fuzs.resourcepackoverrides.common.config.filter.PackFilters;
+import fuzs.resourcepackoverrides.common.config.pack.PackFilter;
 import net.minecraft.util.ExtraCodecs;
 
 import java.util.List;
 
 public record PackOverrideEntry(List<PackFilter> packs, PackOverride overrides) {
     public static final Codec<PackOverrideEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ExtraCodecs.compactListCodec(PackFilters.CODEC, ExtraCodecs.nonEmptyList(PackFilters.CODEC.listOf()))
+            ExtraCodecs.compactListCodec(PackFilter.CODEC, ExtraCodecs.nonEmptyList(PackFilter.CODEC.listOf()))
                     .fieldOf("packs")
                     .forGetter(PackOverrideEntry::packs),
             PackOverride.CODEC.fieldOf("overrides").forGetter(PackOverrideEntry::overrides))

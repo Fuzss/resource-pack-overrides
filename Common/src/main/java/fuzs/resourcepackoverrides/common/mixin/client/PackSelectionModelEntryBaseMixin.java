@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
+import fuzs.resourcepackoverrides.common.server.packs.repository.PackSelectionHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
@@ -63,7 +64,7 @@ abstract class PackSelectionModelEntryBaseMixin {
         int scanIndex = index + direction;
         while (scanIndex >= 0 && scanIndex < list.size()) {
             Pack entry = list.get(scanIndex);
-            if (entry.isFixedPosition()) {
+            if (entry.isFixedPosition() || PackSelectionHandler.isPlacementLimited(this.pack.getId(), entry.getId())) {
                 return false;
             }
 
@@ -90,7 +91,7 @@ abstract class PackSelectionModelEntryBaseMixin {
         int scanIndex = direction < 0 ? index : index - 1;
         while (scanIndex >= 0 && scanIndex < list.size()) {
             Pack entry = list.get(scanIndex);
-            if (entry.isFixedPosition()) {
+            if (entry.isFixedPosition() || PackSelectionHandler.isPlacementLimited(this.pack.getId(), entry.getId())) {
                 return currentPos;
             }
 
@@ -112,6 +113,13 @@ abstract class PackSelectionModelEntryBaseMixin {
             return original.call(position, list, value, converter, reverse);
         }
 
+        Pack pack = (Pack) value;
+        int placementIndex = PackSelectionHandler.findPlacementIndex(list, pack.getId());
+        if (placementIndex >= 0) {
+            list.add(placementIndex, pack);
+            return placementIndex;
+        }
+
         Pack.Position self = reverse ? position.opposite() : position;
         int index;
         if (self == Pack.Position.BOTTOM) {
@@ -127,7 +135,7 @@ abstract class PackSelectionModelEntryBaseMixin {
             index++;
         }
 
-        list.add(index, (Pack) value);
+        list.add(index, pack);
         return index;
     }
 

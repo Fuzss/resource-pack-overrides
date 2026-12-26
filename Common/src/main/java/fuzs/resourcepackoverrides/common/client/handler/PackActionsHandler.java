@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -55,10 +56,14 @@ public class PackActionsHandler {
     public static final PackAction RESTORE_DEFAULTS_ACTION = new PackAction(InputConstants.KEY_T, "restore_defaults") {
         @Override
         boolean execute(Minecraft minecraft, PackSelectionScreen screen) {
-            minecraft.getResourcePackRepository().setSelected(PackSelectionHandler.getDefaultSelection(
-                    minecraft.getResourcePackRepository()));
+            minecraft.getResourcePackRepository()
+                    .setSelected(PackSelectionHandler.getDefaultSelection(minecraft.getResourcePackRepository()));
             screen.model.selected.clear();
-            screen.model.selected.addAll(minecraft.getResourcePackRepository().getSelectedPacks());
+            screen.model.selected.addAll(minecraft.getResourcePackRepository()
+                    .getSelectedPacks()
+                    .stream()
+                    .filter(Predicate.not(ClientAbstractions.INSTANCE::isHidden))
+                    .toList());
             Collections.reverse(screen.model.selected);
             screen.reload();
             return true;

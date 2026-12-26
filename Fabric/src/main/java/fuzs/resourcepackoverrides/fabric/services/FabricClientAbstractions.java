@@ -27,6 +27,11 @@ public final class FabricClientAbstractions implements ClientAbstractions {
     }
 
     @Override
+    public boolean isHidden(Pack pack) {
+        return false;
+    }
+
+    @Override
     public Pack.Metadata createPackMetadata(Component descriptionComponent, PackCompatibility packCompatibility, Pack.Metadata existingMetadata) {
         return new Pack.Metadata(descriptionComponent,
                 packCompatibility,

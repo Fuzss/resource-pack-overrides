@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.ArrayList;
 import java.util.List;
 
 // Run after Fabric Api, or we might break mod resource packs being added.
@@ -64,4 +65,23 @@ abstract class OptionsMixin {
             }
         }
     }
+
+    @Inject(method = "loadSelectedResourcePacks", at = @At("RETURN"))
+    public void loadSelectedResourcePacks$syncResolvedSelection(PackRepository repository, CallbackInfo callback) {
+        List<String> resolvedPacks = new ArrayList<>();
+        List<String> resolvedIncompatiblePacks = new ArrayList<>();
+        PackSelectionHandler.syncResolvedResourcePacks(repository, resolvedPacks, resolvedIncompatiblePacks);
+
+        if (!this.resourcePacks.equals(resolvedPacks) || !this.incompatibleResourcePacks.equals(
+                resolvedIncompatiblePacks)) {
+            this.resourcePacks.clear();
+            this.resourcePacks.addAll(resolvedPacks);
+            this.incompatibleResourcePacks.clear();
+            this.incompatibleResourcePacks.addAll(resolvedIncompatiblePacks);
+            this.save();
+        }
+    }
+
+    @Shadow
+    public abstract void save();
 }

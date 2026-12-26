@@ -30,7 +30,6 @@ public final class PackSelectionHandler {
      *
      * @see net.minecraft.client.Options#updateResourcePacks(PackRepository)
      */
-    // Keep this local: updateResourcePacks saves and reloads resources unconditionally, which is unsafe during early startup.
     public static void syncResolvedResourcePacks(PackRepository repository, List<String> resolvedPacks, List<String> resolvedIncompatiblePacks) {
         for (Pack pack : repository.getSelectedPacks()) {
             if (!pack.isFixedPosition()) {
@@ -46,6 +45,7 @@ public final class PackSelectionHandler {
         List<String> defaultPackIds = PackConfigLoader.getDefaultResourcePacks(repository.getAvailableIds());
         Set<String> groupIds = getGroupIds(repository);
         PackOverridesConfig config = PackConfigLoader.get();
+        Set<String> protectedIds = ClientAbstractions.INSTANCE.getProtectedIds();
         List<String> defaultSelection = new ArrayList<>(defaultPackIds.size());
         for (int i = defaultPackIds.size() - 1; i >= 0; i--) {
             String id = defaultPackIds.get(i);
@@ -54,7 +54,7 @@ public final class PackSelectionHandler {
             }
 
             ResolvedPackOverride override = config.resolveOverride(id);
-            if (override.getPackSelection().type() != PackSelection.Type.DISABLED) {
+            if (protectedIds.contains(id) || override.getPackSelection().type() != PackSelection.Type.DISABLED) {
                 defaultSelection.add(id);
             }
         }

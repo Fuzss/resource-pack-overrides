@@ -9,6 +9,7 @@ multiloader {
             "OptionsMixin",
             "PackRepositoryMixin",
             "PackSelectionModelMixin",
+            "PackSelectionModelEntryMixin",
             "PackSelectionModelEntryBaseMixin"
         )
     }

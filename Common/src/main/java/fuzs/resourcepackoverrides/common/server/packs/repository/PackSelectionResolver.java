@@ -4,15 +4,16 @@ import fuzs.resourcepackoverrides.common.config.PackOverridesConfig;
 import fuzs.resourcepackoverrides.common.config.override.ResolvedPackOverride;
 import fuzs.resourcepackoverrides.common.config.pack.PackPlacement;
 import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
+import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import net.minecraft.server.packs.repository.Pack;
 
 import java.util.*;
 import java.util.function.Consumer;
 
 /**
- * Resolves the effective selected resource pack order from the base selection and configured overrides in
- * repository order (bottom to top), keeping loader child packs with their parent and enforcing placement
- * constraints within fixed-position barriers.
+ * Resolves the effective selected resource pack order from the base selection and configured overrides in repository
+ * order (bottom to top), keeping loader child packs with their parent and enforcing placement constraints within
+ * fixed-position barriers.
  */
 public final class PackSelectionResolver {
     private final Map<String, Pack> availablePacks;
@@ -63,8 +64,10 @@ public final class PackSelectionResolver {
     }
 
     private void collectDroppedPacks() {
+        Set<String> protectedIds = ClientAbstractions.INSTANCE.getProtectedIds();
         for (String id : this.availableIds) {
-            if (this.override(id).getPackSelection().type() == PackSelection.Type.DISABLED) {
+            if (this.override(id).getPackSelection().type() == PackSelection.Type.DISABLED
+                    && !protectedIds.contains(id)) {
                 this.dropped.addAll(this.getGroup(id, this.availableIds, Set.of()));
             }
         }
@@ -203,8 +206,9 @@ public final class PackSelectionResolver {
                         subjectId,
                         List.of(anchorId),
                         beforePlacement)) {
-                    this.warnings.accept("Ignoring placement constraint for pack " + subjectId + (beforePlacement ?
-                            " before " : " after ") + anchorId + " across a fixed barrier");
+                    this.warnings.accept(
+                            "Ignoring placement constraint for pack " + subjectId + (beforePlacement ? " before " :
+                                    " after ") + anchorId + " across a fixed barrier");
                 }
             }
         }

@@ -1,5 +1,6 @@
 package fuzs.resourcepackoverrides.common.config.override;
 
+import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
 import fuzs.resourcepackoverrides.common.config.pack.PackPlacement;
 import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
@@ -42,6 +43,15 @@ public record ResolvedPackOverride(Optional<Component> title,
     }
 
     public void apply(Pack pack) {
+        boolean protectedPack = ClientAbstractions.INSTANCE.getProtectedIds().contains(pack.getId());
+        Optional<PackSelection> selection = this.selection();
+        if (protectedPack && selection.isPresent() && selection.get().isUnsafe()) {
+            ResourcePackOverrides.LOGGER.warn(
+                    "Ignoring unsafe selection override {} for protected pack {}; protected packs must remain required",
+                    selection.get(),
+                    pack.getId());
+        }
+
         if (this.title().isPresent() && !Objects.equals(this.title().get(), pack.getTitle())) {
             pack.location = new PackLocationInfo(pack.location.id(),
                     this.title().get(),
@@ -49,7 +59,7 @@ public record ResolvedPackOverride(Optional<Component> title,
                     pack.location.knownPackInfo());
         }
 
-        boolean required = this.isRequired().orElse(pack.isRequired());
+        boolean required = protectedPack ? pack.isRequired() : this.isRequired().orElse(pack.isRequired());
         Pack.Position defaultPosition = this.defaultPosition().orElse(pack.getDefaultPosition());
         boolean fixedPosition = this.fixedPosition().orElse(pack.isFixedPosition());
         if (required != pack.isRequired() || defaultPosition != pack.getDefaultPosition()

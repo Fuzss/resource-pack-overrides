@@ -17,6 +17,10 @@ public sealed interface PackSelection {
 
     Optional<Boolean> isRequired();
 
+    default boolean isUnsafe() {
+        return !this.isRequired().orElse(true);
+    }
+
     boolean isHidden();
 
     record Editable() implements PackSelection {
@@ -41,9 +45,9 @@ public sealed interface PackSelection {
 
     record AlwaysOn(boolean hidden) implements PackSelection {
         public static final AlwaysOn DEFAULT = new AlwaysOn(false);
-        public static final MapCodec<AlwaysOn> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        Codec.BOOL.optionalFieldOf("hidden", false).forGetter(AlwaysOn::hidden))
-                .apply(instance, AlwaysOn::new));
+        public static final MapCodec<AlwaysOn> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Codec.BOOL.optionalFieldOf(
+                "hidden",
+                false).forGetter(AlwaysOn::hidden)).apply(instance, AlwaysOn::new));
 
         @Override
         public Type type() {

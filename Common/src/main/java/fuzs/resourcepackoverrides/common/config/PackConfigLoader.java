@@ -53,6 +53,10 @@ public final class PackConfigLoader {
         return get().resolveOverride(packId).getPackSelection().isHidden();
     }
 
+    public static boolean hasDescriptionOverride(String packId) {
+        return get().resolveOverride(packId).description().isPresent();
+    }
+
     public static void incrementFailedReloads() {
         failedReloads++;
     }

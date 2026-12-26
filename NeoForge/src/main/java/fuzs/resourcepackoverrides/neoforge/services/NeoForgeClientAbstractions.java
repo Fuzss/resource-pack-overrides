@@ -1,13 +1,16 @@
 package fuzs.resourcepackoverrides.neoforge.services;
 
+import com.google.common.collect.ImmutableSet;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.resource.ResourcePackLoader;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 public class NeoForgeClientAbstractions implements ClientAbstractions {
 
@@ -29,6 +32,14 @@ public class NeoForgeClientAbstractions implements ClientAbstractions {
     @Override
     public boolean isHidden(Pack pack) {
         return pack.isHidden();
+    }
+
+    @Override
+    public Set<String> getProtectedIds() {
+        return ImmutableSet.<String>builder()
+                .addAll(ClientAbstractions.super.getProtectedIds())
+                .add(ResourcePackLoader.MOD_RESOURCES_ID)
+                .build();
     }
 
     @Override

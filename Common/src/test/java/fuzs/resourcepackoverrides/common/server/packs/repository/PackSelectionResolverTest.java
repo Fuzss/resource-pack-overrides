@@ -1,8 +1,10 @@
 package fuzs.resourcepackoverrides.common.server.packs.repository;
 
+import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
 import fuzs.resourcepackoverrides.common.config.PackOverridesConfig;
 import fuzs.resourcepackoverrides.common.config.override.PackOverride;
 import fuzs.resourcepackoverrides.common.config.override.PackOverrideEntry;
+import fuzs.resourcepackoverrides.common.config.override.ResolvedPackOverride;
 import fuzs.resourcepackoverrides.common.config.pack.PackFilter;
 import fuzs.resourcepackoverrides.common.config.pack.PackPlacement;
 import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
@@ -12,10 +14,18 @@ import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackSelectionConfig;
+import net.minecraft.server.packs.repository.KnownPack;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.flag.FeatureFlagSet;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -378,6 +388,106 @@ class PackSelectionResolverTest {
                 "cyclic placement constraints emit a warning");
     }
 
+    @Test
+    void protectsVanillaCoreSelection() {
+        for (PackSelection selection : List.of(PackSelection.Editable.DEFAULT,
+                PackSelection.Disabled.DEFAULT,
+                new PackSelection.AlwaysOn(true))) {
+            boolean unsafe = selection.type() != PackSelection.Type.ALWAYS_ON;
+            assertEquals(unsafe, selection.isUnsafe(), "unsafe state for " + selection.type());
+            Pack vanilla = pack("vanilla",
+                    Pack.Position.BOTTOM,
+                    false,
+                    true,
+                    PackSource.BUILT_IN,
+                    Optional.of(new KnownPack("minecraft", "core", "1")));
+            Pack other = pack("other");
+            PackOverridesConfig config = config(entry("vanilla",
+                    override(selection, null, "Custom Vanilla", "Custom Description")));
+            ResolvedPackOverride resolved = config.resolveOverride("vanilla");
+            List<String> warnings = captureWarnings(() -> resolved.apply(vanilla));
+            if (unsafe) {
+                assertTrue(warnings.stream().anyMatch(message -> message.contains("Ignoring unsafe selection override")
+                        && message.contains("protected packs must remain required")
+                        && message.contains("vanilla")), "unsafe selection warns for protected pack: " + selection.type());
+            } else {
+                assertTrue(warnings.stream().noneMatch(message -> message.contains("Ignoring unsafe selection override")),
+                        "hidden always-on is allowed on protected packs without warning");
+            }
+
+            assertTrue(vanilla.isRequired(), "vanilla remains required for " + selection.type());
+            assertEquals(Component.literal("Custom Vanilla"), vanilla.getTitle());
+            assertEquals(Component.literal("Custom Description"), vanilla.getDescription());
+
+            List<String> result = resolve(List.of(vanilla, other),
+                    List.of(vanilla, other),
+                    config(entry("vanilla", override(selection, null))),
+                    Map.of(),
+                    true);
+            assertEquals(List.of("vanilla", "other"),
+                    result,
+                    "protected vanilla appears in resolved order for " + selection.type());
+        }
+    }
+
+    @Test
+    void doesNotProtectOrdinaryBuiltInPack() {
+        for (PackSelection selection : List.of(PackSelection.Editable.DEFAULT, PackSelection.Disabled.DEFAULT)) {
+            Pack modPack = pack("mod_builtin",
+                    Pack.Position.BOTTOM,
+                    false,
+                    true,
+                    PackSource.BUILT_IN,
+                    Optional.of(new KnownPack("minecraft", "mod_builtin", "1")));
+            ResolvedPackOverride resolved = config(entry("mod_builtin", override(selection, null)))
+                    .resolveOverride("mod_builtin");
+            resolved.apply(modPack);
+            assertFalse(modPack.isRequired(),
+                    "ordinary built-in pack can be made unrequired for " + selection.type());
+        }
+
+        Pack modPack = pack("mod_builtin",
+                Pack.Position.BOTTOM,
+                false,
+                true,
+                PackSource.BUILT_IN,
+                Optional.of(new KnownPack("minecraft", "mod_builtin", "1")));
+        Pack other = pack("other");
+        List<String> result = resolve(List.of(modPack, other),
+                List.of(modPack, other),
+                config(entry("mod_builtin", override(PackSelection.Disabled.DEFAULT, null))),
+                Map.of(),
+                true);
+        assertEquals(List.of("other"), result, "ordinary built-in pack can be disabled and dropped");
+    }
+
+    private static List<String> captureWarnings(Runnable action) {
+        Logger logger = (Logger) LogManager.getLogger(ResourcePackOverrides.MOD_NAME);
+        List<String> warnings = new ArrayList<>();
+        AbstractAppender appender = new AbstractAppender("resource-pack-overrides-test",
+                null,
+                PatternLayout.createDefaultLayout(),
+                false,
+                Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                if (event.getLevel().isMoreSpecificThan(Level.WARN)) {
+                    warnings.add(event.getMessage().getFormattedMessage());
+                }
+            }
+        };
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+        } finally {
+            logger.removeAppender(appender);
+            appender.stop();
+        }
+
+        return warnings;
+    }
+
     private static List<String> resolve(List<Pack> availablePacks, List<Pack> baseSelectedPacks, PackOverridesConfig config, Map<String, List<String>> children, boolean includeConfiguredPacks) {
         return resolve(availablePacks,
                 baseSelectedPacks,
@@ -420,6 +530,16 @@ class PackSelectionResolverTest {
                 Optional.empty());
     }
 
+    private static PackOverride override(PackSelection selection, PackPlacement placement, String title, String description) {
+        return new PackOverride(Optional.of(Component.literal(title)),
+                Optional.of(Component.literal(description)),
+                Optional.ofNullable(selection),
+                Optional.empty(),
+                Optional.ofNullable(placement),
+                Optional.empty(),
+                Optional.empty());
+    }
+
     private static PackPlacement before(String packId) {
         return new PackPlacement.Before(List.of(new PackFilter.Name(packId)));
     }
@@ -453,9 +573,13 @@ class PackSelectionResolverTest {
     }
 
     private static Pack pack(String id, Pack.Position defaultPosition, boolean fixedPosition) {
-        return new Pack(new PackLocationInfo(id, Component.literal(id), PackSource.DEFAULT, Optional.empty()),
+        return pack(id, defaultPosition, fixedPosition, false, PackSource.DEFAULT, Optional.empty());
+    }
+
+    private static Pack pack(String id, Pack.Position defaultPosition, boolean fixedPosition, boolean required, PackSource packSource, Optional<KnownPack> knownPackInfo) {
+        return new Pack(new PackLocationInfo(id, Component.literal(id), packSource, knownPackInfo),
                 EMPTY_RESOURCES,
                 new Pack.Metadata(Component.empty(), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of()),
-                new PackSelectionConfig(false, defaultPosition, fixedPosition));
+                new PackSelectionConfig(required, defaultPosition, fixedPosition));
     }
 }

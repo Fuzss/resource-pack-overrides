@@ -75,6 +75,24 @@ class PackOverridesConfigTest {
     }
 
     @Test
+    void decodesOptionalOverrides() {
+        PackOverridesConfig config = decode("""
+                {
+                  "pack_overrides": [
+                    {
+                      "packs": "plain"
+                    }
+                  ]
+                }
+                """);
+
+        PackOverrideEntry entry = config.packOverrides().getFirst();
+        assertEquals(1, entry.packs().size());
+        assertTrue(entry.packs().getFirst().matches("plain"));
+        assertEquals(PackOverride.EMPTY, entry.overrides());
+    }
+
+    @Test
     void triStateMerge() {
         PackOverridesConfig config = decode("""
                 {

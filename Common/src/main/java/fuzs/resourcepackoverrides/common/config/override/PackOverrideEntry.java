@@ -12,7 +12,8 @@ public record PackOverrideEntry(List<PackFilter> packs, PackOverride overrides) 
             ExtraCodecs.compactListCodec(PackFilter.CODEC, ExtraCodecs.nonEmptyList(PackFilter.CODEC.listOf()))
                     .fieldOf("packs")
                     .forGetter(PackOverrideEntry::packs),
-            PackOverride.CODEC.fieldOf("overrides").forGetter(PackOverrideEntry::overrides))
+            PackOverride.CODEC.optionalFieldOf("overrides", PackOverride.EMPTY)
+                    .forGetter(PackOverrideEntry::overrides))
             .apply(instance, PackOverrideEntry::new));
 
     public PackOverrideEntry {

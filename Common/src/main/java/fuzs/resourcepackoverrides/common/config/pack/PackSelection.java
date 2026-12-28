@@ -11,7 +11,7 @@ import java.util.Optional;
 public sealed interface PackSelection {
     MapCodec<PackSelection> MAP_CODEC = Type.CODEC.dispatchMap(PackSelection::type, Type::codec);
     Codec<PackSelection> CODEC = MAP_CODEC.codec()
-            .withAlternative(Type.CODEC.xmap(Type::fallbackSelection, PackSelection::type));
+            .withAlternative(Type.CODEC.xmap(Type::getDefaultInstance, PackSelection::type));
 
     Type type();
 
@@ -93,11 +93,11 @@ public sealed interface PackSelection {
         public static final StringRepresentable.EnumCodec<Type> CODEC = StringRepresentable.fromEnum(Type::values);
 
         private final MapCodec<? extends PackSelection> codec;
-        private final PackSelection fallbackSelection;
+        private final PackSelection defaultInstance;
 
-        Type(MapCodec<? extends PackSelection> codec, PackSelection fallbackSelection) {
+        Type(MapCodec<? extends PackSelection> codec, PackSelection defaultInstance) {
             this.codec = codec;
-            this.fallbackSelection = fallbackSelection;
+            this.defaultInstance = defaultInstance;
         }
 
         @Override
@@ -109,8 +109,8 @@ public sealed interface PackSelection {
             return this.codec;
         }
 
-        public PackSelection fallbackSelection() {
-            return this.fallbackSelection;
+        public PackSelection getDefaultInstance() {
+            return this.defaultInstance;
         }
     }
 }

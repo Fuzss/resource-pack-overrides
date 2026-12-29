@@ -1,6 +1,5 @@
 package fuzs.resourcepackoverrides.common.config.override;
 
-import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
 import fuzs.resourcepackoverrides.common.config.pack.PackPlacement;
 import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
@@ -12,6 +11,7 @@ import net.minecraft.server.packs.repository.PackCompatibility;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public record ResolvedPackOverride(Optional<Component> title,
                                    Optional<Component> description,
@@ -39,17 +39,16 @@ public record ResolvedPackOverride(Optional<Component> title,
     }
 
     public Optional<Boolean> isRequired() {
-        return this.selection.flatMap(PackSelection::isRequired);
+        return this.selection.map(PackSelection::isRequired);
     }
 
-    public void apply(Pack pack) {
+    public void apply(Pack pack, Consumer<String> warnings) {
         boolean protectedPack = ClientAbstractions.INSTANCE.getProtectedIds().contains(pack.getId());
         Optional<PackSelection> selection = this.selection();
-        if (protectedPack && selection.isPresent() && selection.get().isUnsafe()) {
-            ResourcePackOverrides.LOGGER.warn(
-                    "Ignoring unsafe selection override {} for protected pack {}; protected packs must remain required",
-                    selection.get(),
-                    pack.getId());
+        if (protectedPack && selection.isPresent() && !selection.get().isRequired()) {
+            warnings.accept(
+                    "Ignoring unsafe selection override " + selection.get() + " for protected pack " + pack.getId()
+                            + "; protected packs must remain required");
         }
 
         if (this.title().isPresent() && !Objects.equals(this.title().get(), pack.getTitle())) {

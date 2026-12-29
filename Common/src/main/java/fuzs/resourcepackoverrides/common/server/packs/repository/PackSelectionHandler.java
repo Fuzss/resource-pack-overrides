@@ -11,6 +11,7 @@ import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 public final class PackSelectionHandler {
 
@@ -19,9 +20,14 @@ public final class PackSelectionHandler {
     }
 
     public static void applyOverrides(Map<String, Pack> availablePacks) {
+        applyOverrides(availablePacks, ResourcePackOverrides.LOGGER::warn);
+    }
+
+    public static void applyOverrides(Map<String, Pack> availablePacks, Consumer<String> warnings) {
         PackOverridesConfig config = PackConfigLoader.get();
+        config.validate(availablePacks.keySet(), warnings);
         for (Pack pack : availablePacks.values()) {
-            config.resolveOverride(pack.getId()).apply(pack);
+            config.resolveOverride(pack.getId()).apply(pack, warnings);
         }
     }
 
@@ -42,7 +48,11 @@ public final class PackSelectionHandler {
     }
 
     public static List<String> getDefaultSelection(PackRepository repository) {
-        List<String> defaultPackIds = PackConfigLoader.getDefaultResourcePacks(repository.getAvailableIds());
+        return getDefaultSelection(repository, ResourcePackOverrides.LOGGER::warn);
+    }
+
+    public static List<String> getDefaultSelection(PackRepository repository, Consumer<String> warnings) {
+        List<String> defaultPackIds = PackConfigLoader.getDefaultResourcePacks(repository.getAvailableIds(), warnings);
         Set<String> groupIds = getGroupIds(repository);
         PackOverridesConfig config = PackConfigLoader.get();
         Set<String> protectedIds = ClientAbstractions.INSTANCE.getProtectedIds();

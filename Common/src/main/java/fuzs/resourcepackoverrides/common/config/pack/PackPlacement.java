@@ -3,16 +3,15 @@ package fuzs.resourcepackoverrides.common.config.pack;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public sealed interface PackPlacement {
-    Codec<List<PackFilter>> PACKS_CODEC = ExtraCodecs.compactListCodec(PackFilter.CODEC,
-            ExtraCodecs.nonEmptyList(PackFilter.CODEC.listOf()));
     MapCodec<PackPlacement> MAP_CODEC = Type.CODEC.dispatchMap(PackPlacement::type, Type::codec);
     Codec<PackPlacement> CODEC = MAP_CODEC.codec();
 
@@ -20,11 +19,26 @@ public sealed interface PackPlacement {
 
     Optional<Anchor> anchor();
 
+    default void validate(Collection<String> availableIds, Consumer<String> warnings) {
+        this.anchor().ifPresent((Anchor anchor) -> {
+            for (PackFilter filter : anchor.packs()) {
+                if (availableIds.stream().noneMatch(filter::matches)) {
+                    warnings.accept(
+                            "Placement anchor filter " + filter.displayValue() + " did not match any available pack");
+                }
+            }
+        });
+    }
+
     record Before(List<PackFilter> packs) implements PackPlacement {
-        public static final MapCodec<Before> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                PACKS_CODEC.fieldOf("packs").forGetter(Before::packs)).apply(instance, Before::new));
+        public static final MapCodec<Before> CODEC = RecordCodecBuilder.mapCodec((RecordCodecBuilder.Instance<Before> instance) -> instance.group(
+                PackFilter.LIST_CODEC.fieldOf("packs").forGetter(Before::packs)).apply(instance, Before::new));
 
         public Before {
+            if (packs.isEmpty()) {
+                throw new IllegalArgumentException("Placement anchor filter must not be empty");
+            }
+
             packs = List.copyOf(packs);
         }
 
@@ -40,10 +54,14 @@ public sealed interface PackPlacement {
     }
 
     record After(List<PackFilter> packs) implements PackPlacement {
-        public static final MapCodec<After> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                PACKS_CODEC.fieldOf("packs").forGetter(After::packs)).apply(instance, After::new));
+        public static final MapCodec<After> CODEC = RecordCodecBuilder.mapCodec((RecordCodecBuilder.Instance<After> instance) -> instance.group(
+                PackFilter.LIST_CODEC.fieldOf("packs").forGetter(After::packs)).apply(instance, After::new));
 
         public After {
+            if (packs.isEmpty()) {
+                throw new IllegalArgumentException("Placement anchor filter must not be empty");
+            }
+
             packs = List.copyOf(packs);
         }
 
@@ -64,7 +82,7 @@ public sealed interface PackPlacement {
         }
 
         public boolean matches(String packId) {
-            return this.packs.stream().anyMatch(filter -> filter.matches(packId));
+            return this.packs.stream().anyMatch((PackFilter filter) -> filter.matches(packId));
         }
     }
 

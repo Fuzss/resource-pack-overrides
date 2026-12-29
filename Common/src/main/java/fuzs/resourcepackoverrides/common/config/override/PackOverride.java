@@ -9,7 +9,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.packs.repository.Pack;
 
+import java.util.Collection;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public record PackOverride(Optional<Component> title,
                            Optional<Component> description,
@@ -37,6 +39,12 @@ public record PackOverride(Optional<Component> title,
                         Codec.BOOL.optionalFieldOf("unlock_position").forGetter(PackOverride::unlockPosition))
                 .apply(instance, PackOverride::new);
     });
+
+    public void validate(Collection<String> availableIds, Consumer<String> warnings) {
+        this.placement().ifPresent((PackPlacement placement) -> {
+            placement.validate(availableIds, warnings);
+        });
+    }
 
     public PackOverride merge(PackOverride other) {
         return new PackOverride(other.title.isPresent() ? other.title : this.title,

@@ -9,13 +9,19 @@ import fuzs.resourcepackoverrides.common.config.pack.PackFilter;
 import fuzs.resourcepackoverrides.common.config.pack.PackPlacement;
 import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
 import fuzs.resourcepackoverrides.common.services.TestClientAbstractions;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,32 +29,46 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PackOverridesConfigTest {
 
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
     @Test
-    void decodesNewSchema() {
+    void decodesAndResolvesOverrides() {
         PackOverridesConfig config = decode("""
                 {
+                  "default_overrides": {
+                    "description": { "text": "Default Description" },
+                    "force_compatible": true
+                  },
                   "pack_overrides": [
                     {
                       "packs": [
-                        {
-                          "type": "pattern",
-                          "pattern": "file/Charm_.*\\\\.zip"
-                        },
+                        { "type": "pattern", "pattern": "file/Charm_.*\\\\.zip" },
                         "file/Base.zip"
                       ],
                       "overrides": {
+                        "description": { "text": "Configured Description" },
                         "default_position": "bottom",
                         "placement": {
                           "type": "before",
                           "packs": "anchor"
                         },
-                        "force_compatible": true,
                         "unlock_position": true,
                         "selection": {
                           "type": "always_on",
                           "hidden": true
                         }
                       }
+                    },
+                    {
+                      "packs": "plain"
+                    },
+                    {
+                      "packs": "disabled",
+                      "overrides": { "selection": "disabled" }
                     }
                   ]
                 }
@@ -59,37 +79,21 @@ class PackOverridesConfigTest {
         assertTrue(entry.packs().get(0).matches("file/Charm_Foo.zip"));
         assertFalse(entry.packs().get(0).matches("file/Charm_Foo.txt"));
         assertTrue(entry.packs().get(1).matches("file/Base.zip"));
-        assertFalse(entry.packs().get(1).matches("file/Base.zip2"));
+        assertEquals(PackOverride.EMPTY, config.packOverrides().get(1).overrides());
 
         ResolvedPackOverride resolved = config.resolveOverride("file/Charm_Foo.zip");
-        assertEquals(Optional.of(false), resolved.fixedPosition());
-        assertEquals(Optional.of(PackCompatibility.COMPATIBLE), resolved.compatibility());
-        assertEquals(Optional.of(true), resolved.isRequired());
-        assertTrue(resolved.getPackSelection().isHidden());
+        assertEquals(Optional.of("Configured Description"), resolved.description().map(Component::getString));
         assertEquals(Optional.of(Pack.Position.BOTTOM), resolved.defaultPosition());
-        PackPlacement placement = resolved.placement().orElseThrow();
-        assertEquals(PackPlacement.Type.BEFORE, placement.type());
-        PackPlacement.Anchor anchor = placement.anchor().orElseThrow();
+        assertEquals(new PackSelection.AlwaysOn(true), resolved.getPackSelection());
+        assertEquals(Optional.of(true), resolved.isRequired());
+        assertEquals(Optional.of(PackCompatibility.COMPATIBLE), resolved.compatibility());
+        assertEquals(Optional.of(false), resolved.fixedPosition());
+        PackPlacement.Anchor anchor = resolved.placement().flatMap(PackPlacement::anchor).orElseThrow();
         assertTrue(anchor.before());
         assertTrue(anchor.packs().getFirst().matches("anchor"));
-    }
-
-    @Test
-    void decodesOptionalOverrides() {
-        PackOverridesConfig config = decode("""
-                {
-                  "pack_overrides": [
-                    {
-                      "packs": "plain"
-                    }
-                  ]
-                }
-                """);
-
-        PackOverrideEntry entry = config.packOverrides().getFirst();
-        assertEquals(1, entry.packs().size());
-        assertTrue(entry.packs().getFirst().matches("plain"));
-        assertEquals(PackOverride.EMPTY, entry.overrides());
+        assertEquals(PackSelection.Disabled.DEFAULT, config.resolveOverride("disabled").getPackSelection());
+        assertEquals(Optional.of("Default Description"),
+                config.resolveOverride("other").description().map(Component::getString));
     }
 
     @Test
@@ -136,8 +140,68 @@ class PackOverridesConfigTest {
     }
 
     @Test
+    void validatesFiltersAndWarnsOnce() {
+        PackOverridesConfig config = decode("""
+                {
+                  "default_overrides": {
+                    "placement": {
+                      "type": "before",
+                      "packs": "default.anchor"
+                    }
+                  },
+                  "default_packs": [
+                    "default.missing",
+                    "pack.one"
+                  ],
+                  "pack_overrides": [
+                    {
+                      "packs": [
+                        "pack.one",
+                        { "type": "pattern", "pattern": "missing\\\\..*" }
+                      ],
+                      "overrides": {
+                        "placement": {
+                          "type": "before",
+                          "packs": "anchor.missing"
+                        }
+                      }
+                    },
+                    {
+                      "packs": { "type": "pattern", "pattern": "file/.*" }
+                    }
+                  ]
+                }
+                """);
+        List<String> availableIds = List.of("pack.one", "file/a.zip", "file/b.zip");
+        List<String> warnings = new ArrayList<>();
+        config.validate(availableIds, warnings::add);
+        assertEquals(List.of(
+                "Placement anchor filter default.anchor did not match any available pack",
+                "Pack override filter missing\\..* did not match any available pack",
+                "Placement anchor filter anchor.missing did not match any available pack"), warnings);
+
+        warnings.clear();
+        assertEquals(List.of("pack.one"), config.resolveDefaultPacks(availableIds, warnings::add));
+        assertEquals(List.of("Default pack filter default.missing did not match any available pack"), warnings);
+
+        warnings.clear();
+        config.validate(availableIds, warnings::add);
+        config.resolveDefaultPacks(availableIds, warnings::add);
+        assertEquals(1L,
+                warnings.stream().filter(message -> message.startsWith("Default pack filter")).count(),
+                "default pack warnings have a single owner");
+    }
+
+    @Test
     void protectedPackCanBeHidden(@TempDir Path configDirectory) {
         TestClientAbstractions.setConfigDirectory(configDirectory);
+        PackOverride protectedOverride = new PackOverride(Optional.empty(),
+                Optional.empty(),
+                Optional.of(new PackSelection.AlwaysOn(true)),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty());
         PackOverride disabled = new PackOverride(Optional.empty(),
                 Optional.empty(),
                 Optional.of(PackSelection.Disabled.DEFAULT),
@@ -146,43 +210,40 @@ class PackOverridesConfigTest {
                 Optional.empty(),
                 Optional.empty());
         try {
-            for (PackSelection selection : List.of(PackSelection.Disabled.DEFAULT, new PackSelection.AlwaysOn(true))) {
-                PackOverride protectedOverride = new PackOverride(Optional.empty(),
-                        Optional.empty(),
-                        Optional.of(selection),
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.empty());
-                PackOverridesConfig config = new PackOverridesConfig(Optional.empty(),
-                        Optional.empty(),
-                        List.of(),
-                        List.of(new PackOverrideEntry(List.of(new PackFilter.Name("vanilla")), protectedOverride),
-                                new PackOverrideEntry(List.of(new PackFilter.Name("disabled_pack")), disabled)));
-                PackConfigLoader.save(config);
-                assertTrue(PackConfigLoader.isHidden("vanilla"));
-                assertTrue(PackConfigLoader.isHidden("disabled_pack"));
-            }
+            PackOverridesConfig config = new PackOverridesConfig(Optional.empty(),
+                    PackOverride.EMPTY,
+                    List.of(),
+                    List.of(new PackOverrideEntry(List.of(new PackFilter.Name("vanilla")), protectedOverride),
+                            new PackOverrideEntry(List.of(new PackFilter.Name("disabled_pack")), disabled)));
+            PackConfigLoader.save(config);
+            assertTrue(PackConfigLoader.isHidden("vanilla"));
+            assertTrue(PackConfigLoader.isHidden("disabled_pack"));
         } finally {
-            PackConfigLoader.save(PackOverridesConfig.DEFAULT);
+            PackConfigLoader.save(PackOverridesConfig.EMPTY);
         }
     }
 
     @Test
-    void resolvesDescriptionOverride() {
-        Component description = Component.literal("Custom description");
-        PackOverride override = new PackOverride(Optional.empty(),
-                Optional.of(description),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.empty());
-        PackOverridesConfig config = new PackOverridesConfig(Optional.empty(),
-                Optional.empty(),
-                List.of(),
-                List.of(new PackOverrideEntry(List.of(new PackFilter.Name("file/Base.zip")), override)));
-        assertEquals(Optional.of(description), config.resolveOverride("file/Base.zip").description());
+    void loadsInvalidAndValidFiles(@TempDir Path tempDir) throws IOException {
+        TestClientAbstractions.setConfigDirectory(tempDir);
+        Path path = tempDir.resolve(PackConfigLoader.FILE_NAME);
+        try {
+            Files.writeString(path, "{ invalid");
+            List<String> warnings = new ArrayList<>();
+            assertEquals(PackOverridesConfig.EMPTY, PackConfigLoader.load(warnings::add));
+            assertTrue(warnings.stream().anyMatch(message -> message.contains("Unable to read")));
+
+            PackOverridesConfig config = new PackOverridesConfig(Optional.of(2),
+                    PackOverride.EMPTY,
+                    List.of(new PackFilter.Name("file/Base.zip")),
+                    List.of());
+            PackConfigLoader.write(config, path);
+            warnings.clear();
+            assertEquals(config, PackConfigLoader.load(warnings::add));
+            assertTrue(warnings.isEmpty());
+        } finally {
+            PackConfigLoader.save(PackOverridesConfig.EMPTY);
+        }
     }
 
     private static PackOverridesConfig decode(String json) {

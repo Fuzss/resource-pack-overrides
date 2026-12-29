@@ -1,25 +1,25 @@
 package fuzs.resourcepackoverrides.common.config.pack;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.StringRepresentable;
 
 import java.util.Locale;
-import java.util.Optional;
 
 public sealed interface PackSelection {
     MapCodec<PackSelection> MAP_CODEC = Type.CODEC.dispatchMap(PackSelection::type, Type::codec);
-    Codec<PackSelection> CODEC = MAP_CODEC.codec()
-            .withAlternative(Type.CODEC.xmap(Type::getDefaultInstance, PackSelection::type));
+    Codec<PackSelection> SHORT_CODEC = Type.CODEC.xmap(Type::getDefaultInstance, PackSelection::type);
+    Codec<PackSelection> CODEC = Codec.either(MAP_CODEC.codec(), SHORT_CODEC)
+            .xmap(Either::unwrap, (PackSelection selection) -> {
+                return selection.type().getDefaultInstance().equals(selection) ? Either.right(selection) :
+                        Either.left(selection);
+            });
 
     Type type();
 
-    Optional<Boolean> isRequired();
-
-    default boolean isUnsafe() {
-        return !this.isRequired().orElse(true);
-    }
+    boolean isRequired();
 
     boolean isHidden();
 
@@ -33,8 +33,8 @@ public sealed interface PackSelection {
         }
 
         @Override
-        public Optional<Boolean> isRequired() {
-            return Optional.of(false);
+        public boolean isRequired() {
+            return false;
         }
 
         @Override
@@ -55,8 +55,8 @@ public sealed interface PackSelection {
         }
 
         @Override
-        public Optional<Boolean> isRequired() {
-            return Optional.of(true);
+        public boolean isRequired() {
+            return true;
         }
 
         @Override
@@ -75,8 +75,8 @@ public sealed interface PackSelection {
         }
 
         @Override
-        public Optional<Boolean> isRequired() {
-            return Optional.of(false);
+        public boolean isRequired() {
+            return false;
         }
 
         @Override

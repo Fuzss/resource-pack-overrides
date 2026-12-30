@@ -4,8 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
-import fuzs.resourcepackoverrides.common.server.packs.repository.PackSelectionHandler;
+import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
@@ -64,11 +63,11 @@ abstract class PackSelectionModelEntryBaseMixin {
         int scanIndex = index + direction;
         while (scanIndex >= 0 && scanIndex < list.size()) {
             Pack entry = list.get(scanIndex);
-            if (entry.isFixedPosition() || PackSelectionHandler.isPlacementLimited(this.pack.getId(), entry.getId())) {
+            if (entry.isFixedPosition() || PackOverrideManager.isPlacementLimited(this.pack.getId(), entry.getId())) {
                 return false;
             }
 
-            if (!PackConfigLoader.isHidden(entry.getId())) {
+            if (!PackOverrideManager.isHidden(entry.getId())) {
                 return true;
             }
 
@@ -91,11 +90,11 @@ abstract class PackSelectionModelEntryBaseMixin {
         int scanIndex = direction < 0 ? index : index - 1;
         while (scanIndex >= 0 && scanIndex < list.size()) {
             Pack entry = list.get(scanIndex);
-            if (entry.isFixedPosition() || PackSelectionHandler.isPlacementLimited(this.pack.getId(), entry.getId())) {
+            if (entry.isFixedPosition() || PackOverrideManager.isPlacementLimited(this.pack.getId(), entry.getId())) {
                 return currentPos;
             }
 
-            if (!PackConfigLoader.isHidden(entry.getId())) {
+            if (!PackOverrideManager.isHidden(entry.getId())) {
                 return direction < 0 ? scanIndex : scanIndex + 1;
             }
 
@@ -114,7 +113,7 @@ abstract class PackSelectionModelEntryBaseMixin {
         }
 
         Pack pack = (Pack) value;
-        int placementIndex = PackSelectionHandler.findPlacementIndex(list, pack.getId());
+        int placementIndex = PackOverrideManager.findPlacementIndex(list, pack.getId());
         if (placementIndex >= 0) {
             list.add(placementIndex, pack);
             return placementIndex;
@@ -141,6 +140,6 @@ abstract class PackSelectionModelEntryBaseMixin {
 
     @Unique
     private boolean resourcepackoverrides$isHiddenOrFixed(Pack pack) {
-        return pack.isFixedPosition() || PackConfigLoader.isHidden(pack.getId());
+        return pack.isFixedPosition() || PackOverrideManager.isHidden(pack.getId());
     }
 }

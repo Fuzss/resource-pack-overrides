@@ -168,6 +168,15 @@ class PackOverridesConfigTest {
                     },
                     {
                       "packs": { "type": "pattern", "pattern": "file/.*" }
+                    },
+                    {
+                      "packs": "no.match",
+                      "overrides": {
+                        "placement": {
+                          "type": "before",
+                          "packs": "unmatched.anchor"
+                        }
+                      }
                     }
                   ]
                 }
@@ -178,7 +187,9 @@ class PackOverridesConfigTest {
         assertEquals(List.of(
                 "Placement anchor filter default.anchor did not match any available pack",
                 "Pack override filter missing\\..* did not match any available pack",
-                "Placement anchor filter anchor.missing did not match any available pack"), warnings);
+                "Placement anchor filter anchor.missing did not match any available pack",
+                "Pack override filter no.match did not match any available pack",
+                "Placement anchor filter unmatched.anchor did not match any available pack"), warnings);
 
         warnings.clear();
         assertEquals(List.of("pack.one"), config.resolveDefaultPacks(availableIds, warnings::add));
@@ -193,8 +204,7 @@ class PackOverridesConfigTest {
     }
 
     @Test
-    void protectedPackCanBeHidden(@TempDir Path configDirectory) {
-        TestClientAbstractions.setConfigDirectory(configDirectory);
+    void protectedPackCanBeHidden() {
         PackOverride protectedOverride = new PackOverride(Optional.empty(),
                 Optional.empty(),
                 Optional.of(new PackSelection.AlwaysOn(true)),
@@ -209,41 +219,32 @@ class PackOverridesConfigTest {
                 Optional.empty(),
                 Optional.empty(),
                 Optional.empty());
-        try {
-            PackOverridesConfig config = new PackOverridesConfig(Optional.empty(),
-                    PackOverride.EMPTY,
-                    List.of(),
-                    List.of(new PackOverrideEntry(List.of(new PackFilter.Name("vanilla")), protectedOverride),
-                            new PackOverrideEntry(List.of(new PackFilter.Name("disabled_pack")), disabled)));
-            PackConfigLoader.save(config);
-            assertTrue(PackConfigLoader.isHidden("vanilla"));
-            assertTrue(PackConfigLoader.isHidden("disabled_pack"));
-        } finally {
-            PackConfigLoader.save(PackOverridesConfig.EMPTY);
-        }
+        PackOverridesConfig config = new PackOverridesConfig(Optional.empty(),
+                PackOverride.EMPTY,
+                List.of(),
+                List.of(new PackOverrideEntry(List.of(new PackFilter.Name("vanilla")), protectedOverride),
+                        new PackOverrideEntry(List.of(new PackFilter.Name("disabled_pack")), disabled)));
+        assertTrue(config.resolveOverride("vanilla").getPackSelection().isHidden());
+        assertTrue(config.resolveOverride("disabled_pack").getPackSelection().isHidden());
     }
 
     @Test
     void loadsInvalidAndValidFiles(@TempDir Path tempDir) throws IOException {
         TestClientAbstractions.setConfigDirectory(tempDir);
         Path path = tempDir.resolve(PackConfigLoader.FILE_NAME);
-        try {
-            Files.writeString(path, "{ invalid");
-            List<String> warnings = new ArrayList<>();
-            assertEquals(PackOverridesConfig.EMPTY, PackConfigLoader.load(warnings::add));
-            assertTrue(warnings.stream().anyMatch(message -> message.contains("Unable to read")));
+        Files.writeString(path, "{ invalid");
+        List<String> warnings = new ArrayList<>();
+        assertEquals(PackOverridesConfig.EMPTY, PackConfigLoader.load(warnings::add));
+        assertTrue(warnings.stream().anyMatch(message -> message.contains("Unable to read")));
 
-            PackOverridesConfig config = new PackOverridesConfig(Optional.of(2),
-                    PackOverride.EMPTY,
-                    List.of(new PackFilter.Name("file/Base.zip")),
-                    List.of());
-            PackConfigLoader.write(config, path);
-            warnings.clear();
-            assertEquals(config, PackConfigLoader.load(warnings::add));
-            assertTrue(warnings.isEmpty());
-        } finally {
-            PackConfigLoader.save(PackOverridesConfig.EMPTY);
-        }
+        PackOverridesConfig config = new PackOverridesConfig(Optional.of(2),
+                PackOverride.EMPTY,
+                List.of(new PackFilter.Name("file/Base.zip")),
+                List.of());
+        PackConfigLoader.write(config, path);
+        warnings.clear();
+        assertEquals(config, PackConfigLoader.load(warnings::add));
+        assertTrue(warnings.isEmpty());
     }
 
     private static PackOverridesConfig decode(String json) {

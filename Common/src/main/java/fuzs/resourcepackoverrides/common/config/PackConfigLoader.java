@@ -16,7 +16,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -39,7 +38,6 @@ public final class PackConfigLoader {
 
     @Nullable
     private static PackOverridesConfig config;
-    private static int failedReloads;
 
     private PackConfigLoader() {
         // NO-OP
@@ -53,43 +51,8 @@ public final class PackConfigLoader {
         return config;
     }
 
-    public static void reload() {
-        reload(Consumers.nop());
-    }
-
     public static void reload(Consumer<String> warnings) {
         config = load(warnings);
-        failedReloads = 0;
-    }
-
-    public static void save(PackOverridesConfig config) {
-        PackConfigLoader.config = config;
-        write(config);
-    }
-
-    public static List<String> getDefaultResourcePacks(Collection<String> availableIds) {
-        return getDefaultResourcePacks(availableIds, ResourcePackOverrides.LOGGER::warn);
-    }
-
-    public static List<String> getDefaultResourcePacks(Collection<String> availableIds, Consumer<String> warnings) {
-        return get().resolveDefaultPacks(availableIds, warnings);
-    }
-
-    public static boolean isHidden(String packId) {
-        return get().resolveOverride(packId).getPackSelection().isHidden();
-    }
-
-    public static boolean hasDescriptionOverride(String packId) {
-        return get().resolveOverride(packId).description().isPresent();
-    }
-
-    public static void incrementFailedReloads() {
-        failedReloads++;
-    }
-
-    public static boolean isFailedReloadLimitExceeded() {
-        return failedReloads > get().failedReloadsPerSession()
-                .orElse(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION);
     }
 
     public static PackOverridesConfig load(Consumer<String> warnings) {

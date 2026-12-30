@@ -2,8 +2,6 @@ package fuzs.resourcepackoverrides.common.client.handler;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
-import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
-import fuzs.resourcepackoverrides.common.server.packs.repository.PackSelectionHandler;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -48,7 +46,7 @@ public class PackActionsHandler {
     public static final PackAction RELOAD_SETTINGS_ACTION = new PackAction(InputConstants.KEY_R, "reload_settings") {
         @Override
         boolean execute(Minecraft minecraft, PackSelectionScreen screen) {
-            PackConfigLoader.reload();
+            PackOverrideManager.reload(minecraft.getResourcePackRepository().getAvailableIds());
             screen.reload();
             return true;
         }
@@ -57,7 +55,7 @@ public class PackActionsHandler {
         @Override
         boolean execute(Minecraft minecraft, PackSelectionScreen screen) {
             minecraft.getResourcePackRepository()
-                    .setSelected(PackSelectionHandler.getDefaultSelection(minecraft.getResourcePackRepository()));
+                    .setSelected(PackOverrideManager.getDefaultSelection(minecraft.getResourcePackRepository()));
             screen.model.selected.clear();
             screen.model.selected.addAll(minecraft.getResourcePackRepository()
                     .getSelectedPacks()

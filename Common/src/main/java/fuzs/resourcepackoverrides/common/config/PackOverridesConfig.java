@@ -1,15 +1,18 @@
 package fuzs.resourcepackoverrides.common.config;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
 import fuzs.resourcepackoverrides.common.config.override.PackOverride;
 import fuzs.resourcepackoverrides.common.config.override.PackOverrideEntry;
 import fuzs.resourcepackoverrides.common.config.override.ResolvedPackOverride;
 import fuzs.resourcepackoverrides.common.config.pack.PackFilter;
 import net.minecraft.util.ExtraCodecs;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
@@ -56,13 +59,9 @@ public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
         }
     }
 
-    public List<String> resolveDefaultPacks(Collection<String> availableIds) {
-        return this.resolveDefaultPacks(availableIds, ResourcePackOverrides.LOGGER::warn);
-    }
-
-    public List<String> resolveDefaultPacks(Collection<String> availableIds, Consumer<String> warnings) {
+    public ImmutableList<String> resolveDefaultPacks(Collection<String> availableIds, Consumer<String> warnings) {
         List<String> sortedAvailableIds = availableIds.stream().sorted().toList();
-        Set<String> resolvedPacks = new LinkedHashSet<>();
+        ImmutableSet.Builder<String> resolvedPacks = ImmutableSet.builder();
         for (PackFilter filter : this.defaultPacks) {
             List<String> matches = sortedAvailableIds.stream().filter(filter::matches).toList();
             if (matches.isEmpty()) {
@@ -73,6 +72,6 @@ public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
             resolvedPacks.addAll(matches);
         }
 
-        return List.copyOf(resolvedPacks);
+        return resolvedPacks.build().asList();
     }
 }

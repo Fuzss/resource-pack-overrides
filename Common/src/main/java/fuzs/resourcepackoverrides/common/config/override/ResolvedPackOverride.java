@@ -20,6 +20,8 @@ public record ResolvedPackOverride(Optional<Component> title,
                                    Optional<Boolean> fixedPosition,
                                    Optional<PackCompatibility> compatibility,
                                    Optional<PackSelection> selection) {
+    public static final ResolvedPackOverride EMPTY = from(PackOverride.EMPTY);
+
     public static ResolvedPackOverride from(PackOverride override) {
         Optional<PackCompatibility> compatibility =
                 override.forceCompatible().orElse(false) ? Optional.of(PackCompatibility.COMPATIBLE) : Optional.empty();

@@ -1,6 +1,6 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
-import fuzs.resourcepackoverrides.common.server.packs.repository.PackSelectionHandler;
+import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Options;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -41,7 +41,7 @@ abstract class OptionsMixin {
 
     @Inject(method = "loadSelectedResourcePacks", at = @At("HEAD"))
     public void loadSelectedResourcePacks$applyDefaultPacks(PackRepository resourcePackList, CallbackInfo callback) {
-        List<String> defaultPackIds = PackSelectionHandler.getDefaultSelection(resourcePackList);
+        List<String> defaultPackIds = PackOverrideManager.getDefaultSelection(resourcePackList);
         if (this.resourcePackOverrides$wasEmpty) {
             this.resourcePackOverrides$wasEmpty = false;
             this.resourcePacks.removeAll(defaultPackIds);
@@ -70,7 +70,7 @@ abstract class OptionsMixin {
     public void loadSelectedResourcePacks$syncResolvedSelection(PackRepository repository, CallbackInfo callback) {
         List<String> resolvedPacks = new ArrayList<>();
         List<String> resolvedIncompatiblePacks = new ArrayList<>();
-        PackSelectionHandler.syncResolvedResourcePacks(repository, resolvedPacks, resolvedIncompatiblePacks);
+        PackOverrideManager.syncResolvedResourcePacks(repository, resolvedPacks, resolvedIncompatiblePacks);
 
         if (!this.resourcePacks.equals(resolvedPacks) || !this.incompatibleResourcePacks.equals(
                 resolvedIncompatiblePacks)) {

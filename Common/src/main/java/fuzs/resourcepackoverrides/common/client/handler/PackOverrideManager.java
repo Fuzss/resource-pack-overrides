@@ -1,0 +1,172 @@
+package fuzs.resourcepackoverrides.common.client.handler;
+
+import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
+import fuzs.resourcepackoverrides.common.client.model.PackOverridesModel;
+import fuzs.resourcepackoverrides.common.client.model.PackPlacementHelper;
+import fuzs.resourcepackoverrides.common.client.model.PackSelectionResolver;
+import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
+import fuzs.resourcepackoverrides.common.config.PackOverridesConfig;
+import fuzs.resourcepackoverrides.common.config.override.ResolvedPackOverride;
+import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
+import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackRepository;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
+public final class PackOverrideManager {
+    @Nullable
+    private static PackOverridesModel model;
+    private static int failedReloads;
+
+    private PackOverrideManager() {
+        // NO-OP
+    }
+
+    public static void reload(Collection<String> availableIds) {
+        reload(availableIds, ResourcePackOverrides.LOGGER::warn);
+    }
+
+    public static void reload(Collection<String> availableIds, Consumer<String> warnings) {
+        PackConfigLoader.reload(warnings);
+        failedReloads = 0;
+        model = buildModel(availableIds, warnings);
+    }
+
+    public static PackOverridesModel getModel() {
+        return model != null ? model : PackOverridesModel.EMPTY;
+    }
+
+    public static void applyOverrides(Map<String, Pack> availablePacks) {
+        applyOverrides(availablePacks, ResourcePackOverrides.LOGGER::warn);
+    }
+
+    public static void applyOverrides(Map<String, Pack> availablePacks, Consumer<String> warnings) {
+        if (model == null || !model.getOverrides().keySet().equals(availablePacks.keySet())) {
+            model = buildModel(availablePacks.keySet(), warnings);
+        }
+
+        for (Pack pack : availablePacks.values()) {
+            model.get(pack.getId()).apply(pack, warnings);
+        }
+    }
+
+    public static List<Pack> resolve(Map<String, Pack> availablePacks, List<Pack> baseSelectedPacks) {
+        return resolve(availablePacks, baseSelectedPacks, ResourcePackOverrides.LOGGER::warn);
+    }
+
+    public static List<Pack> resolve(Map<String, Pack> availablePacks, List<Pack> baseSelectedPacks, Consumer<String> warnings) {
+        Map<String, List<String>> children = getChildren(availablePacks.values());
+        Set<String> protectedIds = ClientAbstractions.INSTANCE.getProtectedIds();
+        return PackSelectionResolver.resolve(availablePacks.values(),
+                baseSelectedPacks,
+                getModel(),
+                children,
+                !isFailedReloadLimitExceeded(),
+                protectedIds,
+                warnings);
+    }
+
+    public static List<String> getDefaultSelection(PackRepository repository) {
+        PackOverridesModel overrides = getModel();
+        List<String> defaultPackIds = overrides.getDefaultPacks();
+        Map<String, List<String>> children = getChildren(repository.getAvailablePacks());
+        Set<String> childIds = new HashSet<>();
+        for (List<String> packChildren : children.values()) {
+            childIds.addAll(packChildren);
+        }
+
+        Set<String> protectedIds = ClientAbstractions.INSTANCE.getProtectedIds();
+        List<String> defaultSelection = new ArrayList<>(defaultPackIds.size());
+        for (int i = defaultPackIds.size() - 1; i >= 0; i--) {
+            String id = defaultPackIds.get(i);
+            if (!repository.isAvailable(id) || childIds.contains(id)) {
+                continue;
+            }
+
+            ResolvedPackOverride override = overrides.get(id);
+            if (protectedIds.contains(id) || override.getPackSelection().type() != PackSelection.Type.DISABLED) {
+                defaultSelection.add(id);
+            }
+        }
+
+        return defaultSelection;
+    }
+
+    /**
+     * Runs after vanilla sanitizing, default injection, and our resolver have all run.
+     *
+     * @see net.minecraft.client.Options#updateResourcePacks(PackRepository)
+     */
+    public static void syncResolvedResourcePacks(PackRepository repository, List<String> resolvedPacks, List<String> resolvedIncompatiblePacks) {
+        for (Pack pack : repository.getSelectedPacks()) {
+            if (!pack.isFixedPosition()) {
+                resolvedPacks.add(pack.getId());
+                if (!pack.getCompatibility().isCompatible()) {
+                    resolvedIncompatiblePacks.add(pack.getId());
+                }
+            }
+        }
+    }
+
+    public static boolean isHidden(String packId) {
+        return getModel().get(packId).getPackSelection().isHidden();
+    }
+
+    public static boolean hasDescriptionOverride(String packId) {
+        return getModel().get(packId).description().isPresent();
+    }
+
+    public static void incrementFailedReloads() {
+        failedReloads++;
+    }
+
+    public static boolean isFailedReloadLimitExceeded() {
+        return failedReloads > PackConfigLoader.get().failedReloadsPerSession()
+                .orElse(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION);
+    }
+
+    public static boolean isPlacementLimited(String firstId, String secondId) {
+        return PackPlacementHelper.isPlacementLimited(getModel(), firstId, secondId);
+    }
+
+    public static int findPlacementIndex(List<Pack> targetList, String subjectId) {
+        return PackPlacementHelper.findPlacementIndex(getModel(),
+                targetList,
+                subjectId,
+                getChildren(targetList));
+    }
+
+    private static PackOverridesModel buildModel(Collection<String> availableIds, Consumer<String> warnings) {
+        return PackOverridesModel.resolve(PackConfigLoader.get(), availableIds, warnings);
+    }
+
+    private static Map<String, List<String>> getChildren(Collection<Pack> packs) {
+        Map<String, List<String>> children = new HashMap<>();
+        for (Pack pack : packs) {
+            collectChildren(pack, children);
+        }
+
+        return children;
+    }
+
+    private static void collectChildren(Pack pack, Map<String, List<String>> children) {
+        if (children.containsKey(pack.getId())) {
+            return;
+        }
+
+        List<Pack> packChildren = ClientAbstractions.INSTANCE.getChildren(pack);
+        children.put(pack.getId(), packChildren.stream().map(Pack::getId).toList());
+        for (Pack child : packChildren) {
+            collectChildren(child, children);
+        }
+    }
+}

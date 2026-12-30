@@ -1,7 +1,7 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
+import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -26,7 +26,7 @@ abstract class PackSelectionModelMixin {
         }
 
         return entries.filter((PackSelectionModel.Entry entry) -> {
-            return !PackConfigLoader.isHidden(entry.getId());
+            return !PackOverrideManager.isHidden(entry.getId());
         });
     }
 
@@ -37,7 +37,7 @@ abstract class PackSelectionModelMixin {
         }
 
         return entries.filter((PackSelectionModel.Entry entry) -> {
-            return !PackConfigLoader.isHidden(entry.getId());
+            return !PackOverrideManager.isHidden(entry.getId());
         });
     }
 }

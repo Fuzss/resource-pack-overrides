@@ -1,4 +1,4 @@
-package fuzs.resourcepackoverrides.common.server.packs.repository;
+package fuzs.resourcepackoverrides.common.client.model;
 
 import fuzs.resourcepackoverrides.common.config.PackOverridesConfig;
 import fuzs.resourcepackoverrides.common.config.override.PackOverride;
@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -31,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PackSelectionResolverTest {
 
+    private static final Set<String> PROTECTED_IDS = Set.of("vanilla");
     private static final Pack.ResourcesSupplier EMPTY_RESOURCES = new Pack.ResourcesSupplier() {
         @Override
         public PackMetadataResources openMetadata(PackLocationInfo location) {
@@ -380,11 +382,16 @@ class PackSelectionResolverTest {
     }
 
     private static List<String> resolve(List<Pack> availablePacks, List<Pack> baseSelectedPacks, PackOverridesConfig config, Map<String, List<String>> children, boolean includeConfiguredPacks, Consumer<String> warnings) {
+        PackOverridesModel overrides = PackOverridesModel.resolve(config,
+                availablePacks.stream().map(Pack::getId).toList(),
+                message -> {
+                });
         return PackSelectionResolver.resolve(availablePacks,
                         baseSelectedPacks,
-                        config,
+                        overrides,
                         children,
                         includeConfiguredPacks,
+                        PROTECTED_IDS,
                         warnings)
                 .stream()
                 .map(Pack::getId)

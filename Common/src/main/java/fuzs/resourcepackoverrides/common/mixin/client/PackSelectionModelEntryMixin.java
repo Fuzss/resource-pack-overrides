@@ -1,7 +1,7 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import fuzs.resourcepackoverrides.common.config.PackConfigLoader;
+import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
@@ -20,7 +20,7 @@ interface PackSelectionModelEntryMixin {
             return original;
         }
 
-        return PackConfigLoader.hasDescriptionOverride(this.getId()) ? this.getDescription() : original;
+        return PackOverrideManager.hasDescriptionOverride(this.getId()) ? this.getDescription() : original;
     }
 
     @Shadow

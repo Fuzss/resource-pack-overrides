@@ -84,6 +84,17 @@ class PackSelectionResolverTest {
                         Map.of(),
                         true),
                 "always-on packs already selected keep their base position");
+
+        Pack baseRequired = pack("base_required",
+                Pack.Position.BOTTOM,
+                false,
+                true,
+                PackSource.DEFAULT,
+                Optional.<KnownPack>empty());
+        Pack normal = pack("normal");
+        assertEquals(List.of("base_required", "normal"),
+                resolve(List.of(baseRequired, normal), List.of(normal), config(), Map.of(), true),
+                "vanilla inserts base-required packs");
     }
 
     @Test
@@ -97,13 +108,13 @@ class PackSelectionResolverTest {
                         true));
 
         available = List.of(pack("a"), fixed("f"), pack("x", Pack.Position.TOP, false));
-        assertEquals(List.of("a", "x", "f"),
+        assertEquals(List.of("a", "f", "x"),
                 resolve(available,
                         select(available, "a", "f"),
                         config(entry("x", override(PackSelection.AlwaysOn.DEFAULT, null))),
                         Map.of(),
                         true),
-                "a fixed top-edge anchor keeps new always-on top packs below it");
+                "vanilla required insertion places a new top pack after a fixed bottom-default pack");
 
         available = List.of(pack("a"), fixed("f"), pack("b"), pack("x"));
         assertEquals(List.of("x", "a", "f", "b"),
@@ -303,11 +314,51 @@ class PackSelectionResolverTest {
                 Optional.of(true),
                 Optional.of(true));
         List<String> warnings = new ArrayList<>();
-        ResolvedPackOverride.from(override).apply(pack, warnings::add);
+        ResolvedPackOverride.from(override).apply(pack, true, warnings::add);
         assertTrue(warnings.isEmpty());
         assertEquals(PackCompatibility.COMPATIBLE, pack.getCompatibility());
         assertFalse(pack.isFixedPosition());
         assertEquals(Pack.Position.TOP, pack.getDefaultPosition());
+
+        PackOverridesConfig alwaysOnConfig = config(entry("optional", override(PackSelection.AlwaysOn.DEFAULT, null)));
+        ResolvedPackOverride alwaysOnOverride = alwaysOnConfig.resolveOverride("optional");
+        Pack optional = pack("optional");
+        alwaysOnOverride.apply(optional, true, warnings::add);
+        assertTrue(optional.isRequired(), "always-on requires the pack during normal operation");
+        Pack suppressed = pack("suppressed");
+        alwaysOnOverride.apply(suppressed, false, warnings::add);
+        assertFalse(suppressed.isRequired(), "suppressed always-on preserves non-required packs");
+        Pack baseRequired = pack("base_required",
+                Pack.Position.BOTTOM,
+                false,
+                true,
+                PackSource.DEFAULT,
+                Optional.<KnownPack>empty());
+        alwaysOnOverride.apply(baseRequired, false, warnings::add);
+        assertTrue(baseRequired.isRequired(), "suppressed always-on keeps base-required packs required");
+
+        Pack editableRequired = pack("editable_required",
+                Pack.Position.BOTTOM,
+                false,
+                true,
+                PackSource.DEFAULT,
+                Optional.<KnownPack>empty());
+        config(entry("editable_required", override(PackSelection.Editable.DEFAULT, null))).resolveOverride("editable_required")
+                .apply(editableRequired, true, warnings::add);
+        assertFalse(editableRequired.isRequired(), "editable selection clears the required flag");
+        Pack disabledRequired = pack("disabled_required",
+                Pack.Position.BOTTOM,
+                false,
+                true,
+                PackSource.DEFAULT,
+                Optional.<KnownPack>empty());
+        config(entry("disabled_required", override(PackSelection.Disabled.DEFAULT, null))).resolveOverride("disabled_required")
+                .apply(disabledRequired, true, warnings::add);
+        assertFalse(disabledRequired.isRequired(), "disabled selection clears the required flag");
+
+        assertEquals(List.of("optional"),
+                resolve(List.of(pack("optional")), List.of(), alwaysOnConfig, Map.of(), true),
+                "always-on packs are inserted by vanilla required insertion");
     }
 
     @Test
@@ -324,7 +375,7 @@ class PackSelectionResolverTest {
             ResolvedPackOverride override = config(entry("vanilla",
                     override(selection, null, "Custom Vanilla", "Custom Description"))).resolveOverride("vanilla");
             List<String> warnings = new ArrayList<>();
-            override.apply(vanilla, warnings::add);
+            override.apply(vanilla, true, warnings::add);
             boolean unsafe = selection.type() != PackSelection.Type.ALWAYS_ON;
             assertEquals(unsafe,
                     warnings.stream().anyMatch(message -> message.contains("Ignoring unsafe selection override")),
@@ -358,7 +409,7 @@ class PackSelectionResolverTest {
         ResolvedPackOverride modOverride = config(entry("mod_builtin",
                 override(PackSelection.Editable.DEFAULT, null))).resolveOverride("mod_builtin");
         List<String> warnings = new ArrayList<>();
-        modOverride.apply(modPack, warnings::add);
+        modOverride.apply(modPack, true, warnings::add);
         assertTrue(warnings.isEmpty());
         assertFalse(modPack.isRequired(), "ordinary built-in packs are not protected");
 
@@ -386,11 +437,22 @@ class PackSelectionResolverTest {
                 availablePacks.stream().map(Pack::getId).toList(),
                 message -> {
                 });
+        for (Pack pack : availablePacks) {
+            overrides.get(pack.getId()).apply(pack, includeConfiguredPacks, message -> {
+            });
+        }
+
+        List<Pack> selectedPacks = new ArrayList<>(baseSelectedPacks);
+        for (Pack pack : availablePacks) {
+            if (pack.isRequired() && !selectedPacks.contains(pack)) {
+                pack.getDefaultPosition().insert(selectedPacks, pack, Pack::selectionConfig, false);
+            }
+        }
+
         return PackSelectionResolver.resolve(availablePacks,
-                        baseSelectedPacks,
+                        selectedPacks,
                         overrides,
                         children,
-                        includeConfiguredPacks,
                         PROTECTED_IDS,
                         warnings)
                 .stream()

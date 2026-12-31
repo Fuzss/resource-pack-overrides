@@ -9,22 +9,19 @@ import fuzs.resourcepackoverrides.common.config.PackOverridesConfig;
 import fuzs.resourcepackoverrides.common.config.override.ResolvedPackOverride;
 import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
+import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
 
 public final class PackOverrideManager {
     @Nullable
     private static PackOverridesModel model;
+    @Nullable
+    private static Map<String, Boolean> originalRequired;
     private static int failedReloads;
 
     private PackOverrideManager() {
@@ -50,12 +47,34 @@ public final class PackOverrideManager {
     }
 
     public static void applyOverrides(Map<String, Pack> availablePacks, Consumer<String> warnings) {
+        Map<String, Boolean> originalRequiredBuilder = new HashMap<>();
+        for (Pack pack : availablePacks.values()) {
+            originalRequiredBuilder.put(pack.getId(), pack.isRequired());
+        }
+
+        originalRequired = Map.copyOf(originalRequiredBuilder);
         if (model == null || !model.getOverrides().keySet().equals(availablePacks.keySet())) {
             model = buildModel(availablePacks.keySet(), warnings);
         }
 
+        boolean includeConfiguredPacks = !isFailedReloadLimitExceeded();
         for (Pack pack : availablePacks.values()) {
-            model.get(pack.getId()).apply(pack, warnings);
+            model.get(pack.getId()).apply(pack, includeConfiguredPacks, warnings);
+        }
+    }
+
+    public static void resetRequiredSelection(Collection<Pack> availablePacks) {
+        if (originalRequired == null) {
+            return;
+        }
+
+        for (Pack pack : availablePacks) {
+            Boolean required = originalRequired.get(pack.getId());
+            if (required != null && required != pack.isRequired()) {
+                pack.selectionConfig = new PackSelectionConfig(required,
+                        pack.getDefaultPosition(),
+                        pack.isFixedPosition());
+            }
         }
     }
 
@@ -70,7 +89,6 @@ public final class PackOverrideManager {
                 baseSelectedPacks,
                 getModel(),
                 children,
-                !isFailedReloadLimitExceeded(),
                 protectedIds,
                 warnings);
     }
@@ -130,7 +148,8 @@ public final class PackOverrideManager {
     }
 
     public static boolean isFailedReloadLimitExceeded() {
-        return failedReloads > PackConfigLoader.get().failedReloadsPerSession()
+        return failedReloads > PackConfigLoader.get()
+                .failedReloadsPerSession()
                 .orElse(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION);
     }
 
@@ -139,10 +158,7 @@ public final class PackOverrideManager {
     }
 
     public static int findPlacementIndex(List<Pack> targetList, String subjectId) {
-        return PackPlacementHelper.findPlacementIndex(getModel(),
-                targetList,
-                subjectId,
-                getChildren(targetList));
+        return PackPlacementHelper.findPlacementIndex(getModel(), targetList, subjectId, getChildren(targetList));
     }
 
     private static PackOverridesModel buildModel(Collection<String> availableIds, Consumer<String> warnings) {

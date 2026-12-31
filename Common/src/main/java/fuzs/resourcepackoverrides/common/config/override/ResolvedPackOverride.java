@@ -44,7 +44,7 @@ public record ResolvedPackOverride(Optional<Component> title,
         return this.selection.map(PackSelection::isRequired);
     }
 
-    public void apply(Pack pack, Consumer<String> warnings) {
+    public void apply(Pack pack, boolean includeConfiguredPacks, Consumer<String> warnings) {
         boolean protectedPack = ClientAbstractions.INSTANCE.getProtectedIds().contains(pack.getId());
         Optional<PackSelection> selection = this.selection();
         if (protectedPack && selection.isPresent() && !selection.get().isRequired()) {
@@ -60,7 +60,10 @@ public record ResolvedPackOverride(Optional<Component> title,
                     pack.location.knownPackInfo());
         }
 
-        boolean required = protectedPack ? pack.isRequired() : this.isRequired().orElse(pack.isRequired());
+        // Suppressed always-on overrides keep the original required flag so failed reloads do not re-insert configured packs.
+        boolean required = protectedPack || (!includeConfiguredPacks
+                && this.getPackSelection().type() == PackSelection.Type.ALWAYS_ON) ? pack.isRequired() :
+                this.isRequired().orElse(pack.isRequired());
         Pack.Position defaultPosition = this.defaultPosition().orElse(pack.getDefaultPosition());
         boolean fixedPosition = this.fixedPosition().orElse(pack.isFixedPosition());
         if (required != pack.isRequired() || defaultPosition != pack.getDefaultPosition()

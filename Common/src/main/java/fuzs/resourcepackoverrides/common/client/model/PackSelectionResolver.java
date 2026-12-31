@@ -4,23 +4,13 @@ import fuzs.resourcepackoverrides.common.config.pack.PackPlacement;
 import fuzs.resourcepackoverrides.common.config.pack.PackSelection;
 import net.minecraft.server.packs.repository.Pack;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
 
 /**
- * Resolves the effective selected resource pack order from the base selection and configured overrides in repository
- * order (bottom to top), keeping loader child packs with their parent and enforcing placement constraints within
- * fixed-position barriers.
+ * Resolves the effective selected resource pack order from the base selection in repository order (bottom to top),
+ * keeping loader child packs with their parent and enforcing placement constraints within fixed-position barriers.
+ * Required packs are already inserted into the base selection by vanilla's rebuild step.
  */
 public final class PackSelectionResolver {
 
@@ -28,7 +18,7 @@ public final class PackSelectionResolver {
         // NO-OP
     }
 
-    public static List<Pack> resolve(Collection<Pack> availablePacks, List<Pack> baseSelectedPacks, PackOverridesModel overrides, Map<String, List<String>> children, boolean includeConfiguredPacks, Set<String> protectedIds, Consumer<String> warnings) {
+    public static List<Pack> resolve(Collection<Pack> availablePacks, List<Pack> baseSelectedPacks, PackOverridesModel overrides, Map<String, List<String>> children, Set<String> protectedIds, Consumer<String> warnings) {
         Map<String, Pack> availablePacksById = new LinkedHashMap<>();
         for (Pack pack : availablePacks) {
             availablePacksById.put(pack.getId(), pack);
@@ -38,19 +28,9 @@ public final class PackSelectionResolver {
         List<String> baseSelectedIds = baseSelectedPacks.stream().map(Pack::getId).toList();
         Map<String, String> parentByChild = mapParentByChild(children);
         Set<String> dropped = collectDroppedPacks(availableIds, overrides, protectedIds, children);
-        List<String> rootOrder = buildRootOrder(availableIds,
-                baseSelectedIds,
-                dropped,
-                overrides,
-                availablePacksById,
-                parentByChild,
-                includeConfiguredPacks);
+        List<String> rootOrder = buildRootOrder(availableIds, baseSelectedIds, dropped, parentByChild);
         List<String> resolved = addRoots(rootOrder, availableIds, dropped, children);
-        enforcePlacementConstraints(resolved,
-                availablePacksById,
-                overrides,
-                children,
-                warnings);
+        enforcePlacementConstraints(resolved, availablePacksById, overrides, children, warnings);
         return resolved.stream().map(availablePacksById::get).toList();
     }
 
@@ -66,69 +46,17 @@ public final class PackSelectionResolver {
         return dropped;
     }
 
-    private static List<String> buildRootOrder(Set<String> availableIds, List<String> baseSelectedIds, Set<String> dropped, PackOverridesModel overrides, Map<String, Pack> availablePacks, Map<String, String> parentByChild, boolean includeConfiguredPacks) {
+    private static List<String> buildRootOrder(Set<String> availableIds, List<String> baseSelectedIds, Set<String> dropped, Map<String, String> parentByChild) {
         List<String> roots = new ArrayList<>();
         Set<String> baseIds = new HashSet<>();
-        int firstFixedIndex = -1;
-        int lastFixedIndex = -1;
         for (String id : baseSelectedIds) {
-            if (!availableIds.contains(id) || dropped.contains(id) || parentByChild.containsKey(id)
-                    || !baseIds.add(id)) {
-                continue;
-            }
-
-            if (isFixed(id, overrides, availablePacks)) {
-                if (firstFixedIndex < 0) {
-                    firstFixedIndex = roots.size();
-                }
-
-                lastFixedIndex = roots.size();
-            }
-
-            roots.add(id);
-        }
-
-        List<String> bottomNew = new ArrayList<>();
-        List<String> topNew = new ArrayList<>();
-        if (includeConfiguredPacks) {
-            for (String id : availableIds) {
-                if (dropped.contains(id) || parentByChild.containsKey(id) || baseIds.contains(id)) {
-                    continue;
-                }
-
-                if (overrides.get(id).getPackSelection().type() != PackSelection.Type.ALWAYS_ON) {
-                    continue;
-                }
-
-                if (defaultPosition(id, overrides, availablePacks) == Pack.Position.TOP) {
-                    topNew.add(id);
-                } else {
-                    bottomNew.add(id);
-                }
+            if (availableIds.contains(id) && !dropped.contains(id) && !parentByChild.containsKey(id)
+                    && baseIds.add(id)) {
+                roots.add(id);
             }
         }
 
-        // bottom-edge packs are collected in available order; reversing puts later matches lower in bottom-to-top order
-        Collections.reverse(bottomNew);
-        // repository order is bottom to top; keep leading/trailing fixed packs outermost so new edge packs sit inside
-        int bottomGap = firstFixedIndex == 0 ? 1 : 0;
-        int topGap = firstFixedIndex >= 0 && lastFixedIndex == roots.size() - 1 ? lastFixedIndex : roots.size();
-        List<String> rootOrder = new ArrayList<>(roots.size() + bottomNew.size() + topNew.size());
-        for (int gap = 0; gap <= roots.size(); gap++) {
-            if (gap == bottomGap) {
-                rootOrder.addAll(bottomNew);
-            }
-
-            if (gap == topGap) {
-                rootOrder.addAll(topNew);
-            }
-
-            if (gap < roots.size()) {
-                rootOrder.add(roots.get(gap));
-            }
-        }
-
-        return rootOrder;
+        return roots;
     }
 
     private static List<String> addRoots(List<String> rootOrder, Set<String> availableIds, Set<String> dropped, Map<String, List<String>> children) {
@@ -200,10 +128,8 @@ public final class PackSelectionResolver {
                     continue;
                 }
 
-                if (isBarrier(resolved,
-                        fixedIds,
-                        subjectId,
-                        anchorId) && PackPlacementHelper.violatesPlacement(resolved,
+                if (isBarrier(resolved, fixedIds, subjectId, anchorId)
+                        && PackPlacementHelper.violatesPlacement(resolved,
                         subjectId,
                         List.of(anchorId),
                         beforePlacement)) {
@@ -258,10 +184,7 @@ public final class PackSelectionResolver {
                     continue;
                 }
 
-                if (PackPlacementHelper.violatesPlacement(segment,
-                        subjectId,
-                        anchorIds,
-                        anchor.get().before())) {
+                if (PackPlacementHelper.violatesPlacement(segment, subjectId, anchorIds, anchor.get().before())) {
                     if (moveAdjacent(segment, subjectId, anchorIds, anchor.get().before(), children)) {
                         moved = true;
                     } else {
@@ -339,10 +262,6 @@ public final class PackSelectionResolver {
 
         segment.addAll(insertIndex, subjectGroup);
         return true;
-    }
-
-    private static Pack.Position defaultPosition(String id, PackOverridesModel overrides, Map<String, Pack> availablePacks) {
-        return overrides.get(id).defaultPosition().orElse(availablePacks.get(id).getDefaultPosition());
     }
 
     private static boolean isFixed(String id, PackOverridesModel overrides, Map<String, Pack> availablePacks) {

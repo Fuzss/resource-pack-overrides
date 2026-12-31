@@ -20,8 +20,11 @@ abstract class MinecraftMixin {
             at = @At(value = "INVOKE",
                      target = "Lnet/minecraft/server/packs/repository/PackRepository;setSelected(Ljava/util/Collection;)V"))
     public void clearResourcePacksOnError$trackFailedReloads(CallbackInfo callback) {
-        // Count failed reloads before vanilla clears the selection, so the resolver stops adding configured packs once the retry budget is exceeded.
+        // Count failed reloads before vanilla clears the selection so configured always-on packs stop being forced required past the retry budget, while resetting original required flags keeps base-required packs active.
         PackOverrideManager.incrementFailedReloads();
+        if (PackOverrideManager.isFailedReloadLimitExceeded()) {
+            PackOverrideManager.resetRequiredSelection(this.resourcePackRepository.getAvailablePacks());
+        }
     }
 
     @Inject(method = "clearResourcePacksOnError",

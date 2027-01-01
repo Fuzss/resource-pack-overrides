@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import fuzs.resourcepackoverrides.common.client.ResourcePackOverridesClient;
 import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
@@ -30,7 +31,7 @@ abstract class PackSelectionModelEntryBaseMixin {
     private boolean resourcepackoverrides$isResourcePackModel() {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.gui.screen() instanceof PackSelectionScreen screen
-                && screen.model.repository == minecraft.getResourcePackRepository() && (
+                && ResourcePackOverridesClient.isResourcePackSelectionScreen(screen) && (
                 this.getSelfList() == screen.model.selected || this.getOtherList() == screen.model.selected);
     }
 

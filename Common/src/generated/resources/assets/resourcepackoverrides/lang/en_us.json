@@ -1,14 +1,16 @@
 {
-  "pack_action.resourcepackoverrides.copy_id.description": "Hold %s to copy",
-  "pack_action.resourcepackoverrides.copy_id.success": "Copied!",
-  "pack_action.resourcepackoverrides.copy_id.title": "Copy Pack Id",
-  "pack_action.resourcepackoverrides.reload_settings.description": "Hold %s to reload",
-  "pack_action.resourcepackoverrides.reload_settings.success": "Reloaded!",
-  "pack_action.resourcepackoverrides.reload_settings.title": "Reload Settings",
-  "pack_action.resourcepackoverrides.restore_defaults.description": "Hold %s to restore",
-  "pack_action.resourcepackoverrides.restore_defaults.success": "Restored!",
-  "pack_action.resourcepackoverrides.restore_defaults.title": "Restore Default Packs",
-  "pack_action.resourcepackoverrides.toggle_debug.description": "Hold %s to toggle",
-  "pack_action.resourcepackoverrides.toggle_debug.success": "Toggled!",
-  "pack_action.resourcepackoverrides.toggle_debug.title": "Toggle Pack Ids"
+  "screen.resourcepackoverrides.pack_selection.export_active.tooltip": "Export Active Config",
+  "screen.resourcepackoverrides.pack_selection.export_default.tooltip": "Export Default Config",
+  "screen.resourcepackoverrides.pack_selection.reload.tooltip": "Reload Config",
+  "screen.resourcepackoverrides.pack_selection.restore.tooltip": "Restore Default Packs",
+  "toast.resourcepackoverrides.export.active": "Export Active Config",
+  "toast.resourcepackoverrides.export.default": "Export Default Config",
+  "toast.resourcepackoverrides.export.failure": "Export Failed",
+  "toast.resourcepackoverrides.export.failure.message": "Unable to write %s",
+  "toast.resourcepackoverrides.export.success.message": "Exported to %s",
+  "toast.resourcepackoverrides.reload": "Reload Config",
+  "toast.resourcepackoverrides.reload.success": "Resource pack overrides reloaded.",
+  "toast.resourcepackoverrides.reload.warnings": "Reloaded with %s warnings. Check the log for details.",
+  "toast.resourcepackoverrides.restore": "Restore Default Packs",
+  "toast.resourcepackoverrides.restore.message": "Default resource packs restored."
 }

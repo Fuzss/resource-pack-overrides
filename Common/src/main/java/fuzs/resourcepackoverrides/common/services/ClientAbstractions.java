@@ -24,6 +24,4 @@ public interface ClientAbstractions {
     }
 
     Pack.Metadata createPackMetadata(Component descriptionComponent, PackCompatibility packCompatibility, Pack.Metadata existingMetadata);
-
-    int getDebugTooltipOffset();
 }

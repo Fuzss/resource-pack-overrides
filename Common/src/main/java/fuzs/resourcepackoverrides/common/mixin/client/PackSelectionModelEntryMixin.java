@@ -1,6 +1,7 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import fuzs.resourcepackoverrides.common.client.ResourcePackOverridesClient;
 import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionModel;
@@ -16,7 +17,7 @@ interface PackSelectionModelEntryMixin {
     default Component getExtendedDescription$replaceDescription(Component original) {
         Minecraft minecraft = Minecraft.getInstance();
         if (!(minecraft.gui.screen() instanceof PackSelectionScreen screen)
-                || screen.model.repository != minecraft.getResourcePackRepository()) {
+                || !ResourcePackOverridesClient.isResourcePackSelectionScreen(screen)) {
             return original;
         }
 

@@ -1,12 +1,9 @@
 package fuzs.resourcepackoverrides.neoforge.data.client;
 
-import fuzs.resourcepackoverrides.common.client.handler.PackActionsHandler;
+import fuzs.resourcepackoverrides.common.client.handler.ConfigExportMode;
+import fuzs.resourcepackoverrides.common.client.handler.PackSelectionScreenHandler;
 import net.minecraft.data.PackOutput;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.neoforged.neoforge.common.data.LanguageProvider;
-
-import java.util.Objects;
 
 public class ModLanguageProvider extends LanguageProvider {
 
@@ -16,26 +13,20 @@ public class ModLanguageProvider extends LanguageProvider {
 
     @Override
     protected void addTranslations() {
-        this.add(PackActionsHandler.COPY_ID_ACTION.title, "Copy Pack Id");
-        this.add(PackActionsHandler.COPY_ID_ACTION.description, "Hold %s to copy");
-        this.add(PackActionsHandler.COPY_ID_ACTION.success, "Copied!");
-        this.add(PackActionsHandler.RELOAD_SETTINGS_ACTION.title, "Reload Settings");
-        this.add(PackActionsHandler.RELOAD_SETTINGS_ACTION.description, "Hold %s to reload");
-        this.add(PackActionsHandler.RELOAD_SETTINGS_ACTION.success, "Reloaded!");
-        this.add(PackActionsHandler.TOGGLE_DEBUG_ACTION.title, "Toggle Pack Ids");
-        this.add(PackActionsHandler.TOGGLE_DEBUG_ACTION.description, "Hold %s to toggle");
-        this.add(PackActionsHandler.TOGGLE_DEBUG_ACTION.success, "Toggled!");
-        this.add(PackActionsHandler.RESTORE_DEFAULTS_ACTION.title, "Restore Default Packs");
-        this.add(PackActionsHandler.RESTORE_DEFAULTS_ACTION.description, "Hold %s to restore");
-        this.add(PackActionsHandler.RESTORE_DEFAULTS_ACTION.success, "Restored!");
-    }
-
-    public void add(Component component, String value) {
-        Objects.requireNonNull(component, "component is null");
-        if (component.getContents() instanceof TranslatableContents contents) {
-            this.add(contents.getKey(), value);
-        } else {
-            throw new IllegalArgumentException("Unsupported component: " + component);
-        }
+        this.add(PackSelectionScreenHandler.RELOAD_TOOLTIP_TRANSLATION_KEY, "Reload Config");
+        this.add(ConfigExportMode.Active.TOOLTIP_TRANSLATION_KEY, "Export Active Config");
+        this.add(ConfigExportMode.Default.TOOLTIP_TRANSLATION_KEY, "Export Default Config");
+        this.add(PackSelectionScreenHandler.RESTORE_TOOLTIP_TRANSLATION_KEY, "Restore Default Packs");
+        this.add(PackSelectionScreenHandler.RELOAD_TOAST_TITLE_TRANSLATION_KEY, "Reload Config");
+        this.add(PackSelectionScreenHandler.RELOAD_TOAST_SUCCESS_TRANSLATION_KEY, "Resource pack overrides reloaded.");
+        this.add(PackSelectionScreenHandler.RELOAD_TOAST_WARNINGS_TRANSLATION_KEY,
+                "Reloaded with %s warnings. Check the log for details.");
+        this.add(ConfigExportMode.Active.TOAST_TITLE_TRANSLATION_KEY, "Export Active Config");
+        this.add(ConfigExportMode.Default.TOAST_TITLE_TRANSLATION_KEY, "Export Default Config");
+        this.add(ConfigExportMode.EXPORT_SUCCESS_MESSAGE_TRANSLATION_KEY, "Exported to %s");
+        this.add(ConfigExportMode.EXPORT_FAILURE_TITLE_TRANSLATION_KEY, "Export Failed");
+        this.add(ConfigExportMode.EXPORT_FAILURE_MESSAGE_TRANSLATION_KEY, "Unable to write %s");
+        this.add(PackSelectionScreenHandler.RESTORE_TOAST_TITLE_TRANSLATION_KEY, "Restore Default Packs");
+        this.add(PackSelectionScreenHandler.RESTORE_TOAST_MESSAGE_TRANSLATION_KEY, "Default resource packs restored.");
     }
 }

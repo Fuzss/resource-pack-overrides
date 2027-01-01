@@ -15,7 +15,6 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 
 @Mod(ResourcePackOverrides.MOD_ID)
 public class ResourcePackOverridesNeoForge {
-
     public ResourcePackOverridesNeoForge(ModContainer modContainer) {
         registerLoadingHandlers(modContainer.getEventBus());
     }

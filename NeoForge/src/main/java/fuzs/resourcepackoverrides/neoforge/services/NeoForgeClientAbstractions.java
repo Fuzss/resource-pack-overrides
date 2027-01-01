@@ -12,7 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 
-public class NeoForgeClientAbstractions implements ClientAbstractions {
+public final class NeoForgeClientAbstractions implements ClientAbstractions {
     @Override
     public Path getConfigDirectory() {
         return FMLPaths.CONFIGDIR.get();
@@ -43,10 +43,5 @@ public class NeoForgeClientAbstractions implements ClientAbstractions {
                 existingMetadata.requestedFeatures(),
                 existingMetadata.overlays(),
                 existingMetadata.isHidden());
-    }
-
-    @Override
-    public int getDebugTooltipOffset() {
-        return 0;
     }
 }

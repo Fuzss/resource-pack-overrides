@@ -21,6 +21,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -143,6 +145,16 @@ class PackSelectionResolverTest {
                         children,
                         true),
                 "a fixed anchor keeps its children adjacent");
+
+        children = Map.of("parent", List.of("child"));
+        available = List.of(pack("parent"), fixed("child"), pack("other"));
+        assertEquals(List.of("other", "parent", "child"),
+                resolve(available,
+                        select(available, "parent", "other"),
+                        config(entry("parent", override(PackSelection.Editable.DEFAULT, before("other")))),
+                        children,
+                        true),
+                "child fixedness does not act as a root barrier");
     }
 
     @Test
@@ -162,16 +174,33 @@ class PackSelectionResolverTest {
                         children,
                         true),
                 "dropping a disabled parent also drops its children");
-        assertEquals(List.of("parent", "child2", "other"),
+        assertEquals(List.of("parent", "child1", "child2", "other"),
                 resolve(available,
                         select(available, "parent", "child1", "child2", "other"),
                         config(entry("child1", override(PackSelection.Disabled.DEFAULT, null))),
                         children,
                         true),
-                "a disabled child is dropped while its siblings stay adjacent");
+                "child packs are never override targets and follow their parent");
         assertEquals(List.of("other"),
                 resolve(available, select(available, "child1", "other"), config(), children, true),
-                "a child in the base selection is ignored without its parent");
+                "a non-required child in the base selection is ignored without its parent");
+
+        Pack requiredChild = pack("child1",
+                Pack.Position.BOTTOM,
+                false,
+                true,
+                PackSource.DEFAULT,
+                Optional.<KnownPack>empty());
+        List<String> warnings = new ArrayList<>();
+        assertEquals(List.of("other"),
+                resolve(List.of(pack("parent"), requiredChild, pack("child2"), pack("other")),
+                        select(List.of(pack("parent"), requiredChild, pack("child2"), pack("other")), "child1", "other"),
+                        config(),
+                        children,
+                        true,
+                        warnings::add),
+                "a required child in the base selection is ignored without its parent");
+        assertTrue(warnings.isEmpty());
 
         List<Pack> topParent = List.of(pack("parent", Pack.Position.TOP, false),
                 pack("child1"),
@@ -433,13 +462,25 @@ class PackSelectionResolverTest {
     }
 
     private static List<String> resolve(List<Pack> availablePacks, List<Pack> baseSelectedPacks, PackOverridesConfig config, Map<String, List<String>> children, boolean includeConfiguredPacks, Consumer<String> warnings) {
-        PackOverridesModel overrides = PackOverridesModel.resolve(config,
-                availablePacks.stream().map(Pack::getId).toList(),
-                message -> {
-                });
+        Set<String> childIds = new HashSet<>();
+        for (List<String> packChildren : children.values()) {
+            childIds.addAll(packChildren);
+        }
+
+        Set<String> targetableIds = new LinkedHashSet<>();
         for (Pack pack : availablePacks) {
-            overrides.get(pack.getId()).apply(pack, includeConfiguredPacks, message -> {
-            });
+            if (!childIds.contains(pack.getId())) {
+                targetableIds.add(pack.getId());
+            }
+        }
+
+        PackOverridesModel overrides = PackOverridesModel.resolve(config, targetableIds, message -> {
+        });
+        for (Pack pack : availablePacks) {
+            if (targetableIds.contains(pack.getId())) {
+                overrides.get(pack.getId()).apply(pack, includeConfiguredPacks, message -> {
+                });
+            }
         }
 
         List<Pack> selectedPacks = new ArrayList<>(baseSelectedPacks);

@@ -18,23 +18,31 @@ import java.util.function.Consumer;
 public record PackOverridesConfig(Optional<Integer> failedReloadsPerSession,
                                   PackOverride defaultOverrides,
                                   List<PackFilter> defaultPacks,
-                                  List<PackOverrideEntry> packOverrides) {
+                                  List<PackOverrideEntry> packOverrides,
+                                  boolean debug) {
     public static final int DEFAULT_FAILED_RELOADS_PER_SESSION = 5;
     public static final PackOverridesConfig EMPTY = new PackOverridesConfig(Optional.empty(),
             PackOverride.EMPTY,
             List.of(),
-            List.of());
+            List.of(),
+            false);
     public static final Codec<PackOverridesConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("failed_reloads_per_session")
-                    .forGetter(PackOverridesConfig::failedReloadsPerSession),
-            PackOverride.CODEC.optionalFieldOf("default_overrides", PackOverride.EMPTY)
-                    .forGetter(PackOverridesConfig::defaultOverrides),
-            PackFilter.CODEC.listOf()
-                    .optionalFieldOf("default_packs", List.of())
-                    .forGetter(PackOverridesConfig::defaultPacks),
-            PackOverrideEntry.CODEC.listOf()
-                    .optionalFieldOf("pack_overrides", List.of())
-                    .forGetter(PackOverridesConfig::packOverrides)).apply(instance, PackOverridesConfig::new));
+                    ExtraCodecs.NON_NEGATIVE_INT.optionalFieldOf("failed_reloads_per_session")
+                            .forGetter(PackOverridesConfig::failedReloadsPerSession),
+                    PackOverride.CODEC.optionalFieldOf("default_overrides", PackOverride.EMPTY)
+                            .forGetter(PackOverridesConfig::defaultOverrides),
+                    PackFilter.CODEC.listOf()
+                            .optionalFieldOf("default_packs", List.of())
+                            .forGetter(PackOverridesConfig::defaultPacks),
+                    PackOverrideEntry.CODEC.listOf()
+                            .optionalFieldOf("pack_overrides", List.of())
+                            .forGetter(PackOverridesConfig::packOverrides),
+                    Codec.BOOL.optionalFieldOf("debug", false).forGetter(PackOverridesConfig::debug))
+            .apply(instance, PackOverridesConfig::new));
+
+    public PackOverridesConfig(Optional<Integer> failedReloadsPerSession, PackOverride defaultOverrides, List<PackFilter> defaultPacks, List<PackOverrideEntry> packOverrides) {
+        this(failedReloadsPerSession, defaultOverrides, defaultPacks, packOverrides, false);
+    }
 
     public PackOverridesConfig {
         defaultPacks = List.copyOf(defaultPacks);

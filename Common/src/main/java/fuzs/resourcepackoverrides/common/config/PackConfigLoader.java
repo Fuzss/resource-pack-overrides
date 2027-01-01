@@ -34,7 +34,8 @@ public final class PackConfigLoader {
                     Optional.of(true),
                     Optional.empty()),
             List.of(),
-            List.of());
+            List.of(),
+            false);
 
     @Nullable
     private static PackOverridesConfig config;
@@ -107,6 +108,10 @@ public final class PackConfigLoader {
     }
 
     private static Path getConfigPath() {
-        return ClientAbstractions.INSTANCE.getConfigDirectory().resolve(FILE_NAME);
+        return getConfigPath(FILE_NAME);
+    }
+
+    public static Path getConfigPath(String fileName) {
+        return ClientAbstractions.INSTANCE.getConfigDirectory().resolve(fileName);
     }
 }

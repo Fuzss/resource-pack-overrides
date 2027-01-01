@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.stream.JsonWriter;
 import com.mojang.serialization.JsonOps;
 import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
+import fuzs.resourcepackoverrides.common.config.legacy.LegacyConfigReader;
 import fuzs.resourcepackoverrides.common.config.override.PackOverride;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import net.minecraft.util.GsonHelper;
@@ -21,8 +22,8 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 public final class PackConfigLoader {
-    private static final int SCHEMA_VERSION = 3;
-    private static final String FILE_EXTENSION = ".json";
+    private static final String SCHEMA_VERSION = String.valueOf(3);
+    public static final String FILE_EXTENSION = ".json";
     public static final String SCHEMA_EXTENSION = "_v" + SCHEMA_VERSION + FILE_EXTENSION;
     public static final String FILE_NAME = ResourcePackOverrides.MOD_ID + SCHEMA_EXTENSION;
     private static final PackOverridesConfig DEFAULT = new PackOverridesConfig(Optional.of(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION),
@@ -59,6 +60,11 @@ public final class PackConfigLoader {
     public static PackOverridesConfig load(Consumer<String> warnings) {
         Path path = getConfigPath();
         if (Files.notExists(path)) {
+            PackOverridesConfig legacyConfig = LegacyConfigReader.load(path, warnings);
+            if (legacyConfig != null) {
+                return legacyConfig;
+            }
+
             write(DEFAULT);
             return DEFAULT;
         }

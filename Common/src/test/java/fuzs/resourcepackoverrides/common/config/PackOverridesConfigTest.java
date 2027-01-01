@@ -2,6 +2,7 @@ package fuzs.resourcepackoverrides.common.config;
 
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
+import fuzs.resourcepackoverrides.common.config.legacy.LegacyConfigReader;
 import fuzs.resourcepackoverrides.common.config.override.PackOverride;
 import fuzs.resourcepackoverrides.common.config.override.PackOverrideEntry;
 import fuzs.resourcepackoverrides.common.config.override.ResolvedPackOverride;
@@ -274,6 +275,91 @@ class PackOverridesConfigTest {
         List<String> warnings = new ArrayList<>();
         assertEquals(config, PackConfigLoader.load(warnings::add));
         assertTrue(warnings.isEmpty());
+    }
+
+    @Test
+    void convertsLegacyConfigWhenV3Missing(@TempDir Path tempDir) throws IOException {
+        TestClientAbstractions.setConfigDirectory(tempDir);
+        Path legacyPath = tempDir.resolve(LegacyConfigReader.FILE_NAME);
+        String legacyContent = """
+                {
+                  "schema_version": "2",
+                  "failed_reloads_per_session": 4,
+                  "default_packs": [
+                    "pack.one",
+                    "pack.two"
+                  ],
+                  "default_overrides": {
+                    "force_compatible": true
+                  }
+                }
+                """;
+        Files.writeString(legacyPath, legacyContent);
+        List<String> warnings = new ArrayList<>();
+        PackOverridesConfig config = PackConfigLoader.load(warnings::add);
+        assertEquals(Optional.of(4), config.failedReloadsPerSession());
+        assertEquals(Optional.of(true), config.defaultOverrides().forceCompatible());
+        assertEquals(List.of(new PackFilter.Name("pack.two"), new PackFilter.Name("pack.one")),
+                config.defaultPacks());
+        assertTrue(config.packOverrides().isEmpty());
+        assertFalse(config.debug());
+        assertTrue(warnings.stream().anyMatch(message -> message.contains("Deprecated config file")));
+        assertTrue(Files.exists(tempDir.resolve(PackConfigLoader.FILE_NAME)));
+        assertEquals(legacyContent, Files.readString(legacyPath));
+
+        warnings.clear();
+        assertEquals(config, PackConfigLoader.load(warnings::add));
+        assertTrue(warnings.isEmpty());
+    }
+
+    @Test
+    void prefersV3ConfigOverLegacy(@TempDir Path tempDir) throws IOException {
+        TestClientAbstractions.setConfigDirectory(tempDir);
+        Files.writeString(tempDir.resolve(LegacyConfigReader.FILE_NAME), """
+                {
+                  "schema_version": "2",
+                  "default_packs": [
+                    "legacy.pack"
+                  ]
+                }
+                """);
+        PackOverridesConfig v3Config = new PackOverridesConfig(Optional.of(1),
+                PackOverride.EMPTY,
+                List.of(new PackFilter.Name("v3.pack")),
+                List.of(),
+                false);
+        PackConfigLoader.write(v3Config, tempDir.resolve(PackConfigLoader.FILE_NAME));
+        List<String> warnings = new ArrayList<>();
+        assertEquals(v3Config, PackConfigLoader.load(warnings::add));
+        assertTrue(warnings.isEmpty());
+    }
+
+    @Test
+    void createsDefaultConfigWhenBothFilesMissing(@TempDir Path tempDir) {
+        TestClientAbstractions.setConfigDirectory(tempDir);
+        List<String> warnings = new ArrayList<>();
+        PackOverridesConfig config = PackConfigLoader.load(warnings::add);
+        assertEquals(Optional.of(PackOverridesConfig.DEFAULT_FAILED_RELOADS_PER_SESSION),
+                config.failedReloadsPerSession());
+        assertEquals(Optional.of(true), config.defaultOverrides().forceCompatible());
+        assertTrue(config.defaultPacks().isEmpty());
+        assertTrue(config.packOverrides().isEmpty());
+        assertFalse(config.debug());
+        assertTrue(Files.exists(tempDir.resolve(PackConfigLoader.FILE_NAME)));
+        assertFalse(Files.exists(tempDir.resolve(LegacyConfigReader.FILE_NAME)));
+        assertTrue(warnings.isEmpty());
+    }
+
+    @Test
+    void returnsEmptyAndDoesNotWriteV3OnInvalidLegacy(@TempDir Path tempDir) throws IOException {
+        TestClientAbstractions.setConfigDirectory(tempDir);
+        Path legacyPath = tempDir.resolve(LegacyConfigReader.FILE_NAME);
+        Files.writeString(legacyPath, "{ invalid");
+        List<String> warnings = new ArrayList<>();
+        assertEquals(PackOverridesConfig.EMPTY, PackConfigLoader.load(warnings::add));
+        assertFalse(Files.exists(tempDir.resolve(PackConfigLoader.FILE_NAME)));
+        assertEquals("{ invalid", Files.readString(legacyPath));
+        assertFalse(warnings.isEmpty());
     }
 
     private static PackOverridesConfig decode(String json) {

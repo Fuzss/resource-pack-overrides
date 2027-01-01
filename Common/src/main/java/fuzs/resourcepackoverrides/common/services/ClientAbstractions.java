@@ -13,8 +13,6 @@ import java.util.Set;
 public interface ClientAbstractions {
     ClientAbstractions INSTANCE = ServiceProviderLoader.load(ClientAbstractions.class);
 
-    ModLoader getModLoader();
-
     Path getConfigDirectory();
 
     List<Pack> getChildren(Pack pack);
@@ -27,8 +25,5 @@ public interface ClientAbstractions {
 
     Pack.Metadata createPackMetadata(Component descriptionComponent, PackCompatibility packCompatibility, Pack.Metadata existingMetadata);
 
-    enum ModLoader {
-        FABRIC,
-        NEOFORGE
-    }
+    int getDebugTooltipOffset();
 }

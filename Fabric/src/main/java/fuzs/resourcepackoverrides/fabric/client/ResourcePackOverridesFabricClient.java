@@ -1,6 +1,6 @@
 package fuzs.resourcepackoverrides.fabric.client;
 
-import fuzs.resourcepackoverrides.common.client.handler.PackActionsHandler;
+import fuzs.resourcepackoverrides.common.client.ResourcePackOverridesClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -24,17 +24,17 @@ public class ResourcePackOverridesFabricClient implements ClientModInitializer {
             if (screen instanceof PackSelectionScreen) {
                 ScreenEvents.afterExtract(screen)
                         .register((Screen packSelectionScreen, GuiGraphicsExtractor guiGraphics) -> {
-                            PackActionsHandler.onBeforeRenderScreen(Screens.getMinecraft(packSelectionScreen),
+                            ResourcePackOverridesClient.onBeforeRenderScreen(Screens.getMinecraft(packSelectionScreen),
                                     (PackSelectionScreen) packSelectionScreen,
                                     guiGraphics);
                         });
                 ScreenKeyboardEvents.afterKeyPress(screen).register((Screen packSelectionScreen, KeyEvent keyEvent) -> {
-                    PackActionsHandler.onAfterKeyPressed(Screens.getMinecraft(packSelectionScreen),
+                    ResourcePackOverridesClient.onAfterKeyPressed(Screens.getMinecraft(packSelectionScreen),
                             (PackSelectionScreen) packSelectionScreen,
                             keyEvent);
                 });
             }
         });
-        ClientTickEvents.END_CLIENT_TICK.register(PackActionsHandler::onEndClientTick);
+        ClientTickEvents.END_CLIENT_TICK.register(ResourcePackOverridesClient::onEndClientTick);
     }
 }

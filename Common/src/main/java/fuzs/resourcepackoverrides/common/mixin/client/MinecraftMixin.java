@@ -1,5 +1,6 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
+import fuzs.resourcepackoverrides.common.client.ResourcePackOverridesClient;
 import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.repository.PackRepository;
@@ -21,9 +22,9 @@ abstract class MinecraftMixin {
                      target = "Lnet/minecraft/server/packs/repository/PackRepository;setSelected(Ljava/util/Collection;)V"))
     public void clearResourcePacksOnError$trackFailedReloads(CallbackInfo callback) {
         // Count failed reloads before vanilla clears the selection so configured always-on packs stop being forced required past the retry budget, while resetting original required flags keeps base-required packs active.
-        PackOverrideManager.incrementFailedReloads();
-        if (PackOverrideManager.isFailedReloadLimitExceeded()) {
-            PackOverrideManager.resetRequiredSelection(this.resourcePackRepository.getAvailablePacks());
+        ResourcePackOverridesClient.incrementFailedReloads();
+        if (ResourcePackOverridesClient.isFailedReloadLimitExceeded()) {
+            ResourcePackOverridesClient.resetRequiredSelection(this.resourcePackRepository.getAvailablePacks());
         }
     }
 
@@ -32,7 +33,7 @@ abstract class MinecraftMixin {
                      target = "Lnet/minecraft/server/packs/repository/PackRepository;setSelected(Ljava/util/Collection;)V",
                      shift = At.Shift.AFTER))
     public void clearResourcePacksOnError$applyDefaultPacks(CallbackInfo callback) {
-        if (!PackOverrideManager.isFailedReloadLimitExceeded()) {
+        if (!ResourcePackOverridesClient.isFailedReloadLimitExceeded()) {
             this.resourcePackRepository.setSelected(PackOverrideManager.getDefaultSelection(
                     this.resourcePackRepository));
         }

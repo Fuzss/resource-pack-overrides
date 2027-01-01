@@ -2,6 +2,7 @@ package fuzs.resourcepackoverrides.common.client.handler;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
+import fuzs.resourcepackoverrides.common.client.ResourcePackOverridesClient;
 import fuzs.resourcepackoverrides.common.services.ClientAbstractions;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -46,7 +47,7 @@ public class PackActionsHandler {
     public static final PackAction RELOAD_SETTINGS_ACTION = new PackAction(InputConstants.KEY_R, "reload_settings") {
         @Override
         boolean execute(Minecraft minecraft, PackSelectionScreen screen) {
-            PackOverrideManager.reload(minecraft.getResourcePackRepository().getAvailablePacks());
+            ResourcePackOverridesClient.reloadConfig(minecraft);
             screen.reload();
             return true;
         }
@@ -87,8 +88,7 @@ public class PackActionsHandler {
                 guiGraphics.tooltip(screen.getFont(),
                         Collections.singletonList(clientTooltipComponent),
                         mouseX,
-                        mouseY - (ClientAbstractions.INSTANCE.getModLoader() == ClientAbstractions.ModLoader.FABRIC ?
-                                15 : 0),
+                        mouseY - ClientAbstractions.INSTANCE.getDebugTooltipOffset(),
                         DefaultTooltipPositioner.INSTANCE,
                         null,
                         0);

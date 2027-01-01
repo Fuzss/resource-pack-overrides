@@ -29,11 +29,6 @@ public final class FabricClientAbstractions implements ClientAbstractions {
     }
 
     @Override
-    public ModLoader getModLoader() {
-        return ModLoader.FABRIC;
-    }
-
-    @Override
     public Path getConfigDirectory() {
         return FabricLoader.getInstance().getConfigDir();
     }
@@ -62,5 +57,10 @@ public final class FabricClientAbstractions implements ClientAbstractions {
                 packCompatibility,
                 existingMetadata.requestedFeatures(),
                 existingMetadata.overlays());
+    }
+
+    @Override
+    public int getDebugTooltipOffset() {
+        return 15;
     }
 }

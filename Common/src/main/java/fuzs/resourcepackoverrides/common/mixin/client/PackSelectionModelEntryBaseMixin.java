@@ -43,65 +43,21 @@ abstract class PackSelectionModelEntryBaseMixin {
     @ModifyReturnValue(method = "canMoveUp", at = @At("RETURN"))
     public boolean canMoveUp$skipHidden(boolean canMoveUp) {
         return this.resourcepackoverrides$isResourcePackModel() ?
-                this.resourcepackoverrides$canMoveWhileSkippingHidden(-1) : canMoveUp;
+                PackOverrideManager.canMoveWhileSkippingHidden(this.getSelfList(), this.pack, -1) : canMoveUp;
     }
 
     @ModifyReturnValue(method = "canMoveDown", at = @At("RETURN"))
     public boolean canMoveDown$skipHidden(boolean canMoveDown) {
         return this.resourcepackoverrides$isResourcePackModel() ?
-                this.resourcepackoverrides$canMoveWhileSkippingHidden(1) : canMoveDown;
-    }
-
-    @Unique
-    private boolean resourcepackoverrides$canMoveWhileSkippingHidden(int direction) {
-        List<Pack> list = this.getSelfList();
-        int index = list.indexOf(this.pack);
-        if (index < 0) {
-            return false;
-        }
-
-        int scanIndex = index + direction;
-        while (scanIndex >= 0 && scanIndex < list.size()) {
-            Pack entry = list.get(scanIndex);
-            if (entry.isFixedPosition() || PackOverrideManager.isPlacementLimited(this.pack.getId(), entry.getId())) {
-                return false;
-            }
-
-            if (!PackOverrideManager.isHidden(entry.getId())) {
-                return true;
-            }
-
-            scanIndex += direction;
-        }
-
-        return false;
+                PackOverrideManager.canMoveWhileSkippingHidden(this.getSelfList(), this.pack, 1) : canMoveDown;
     }
 
     @ModifyArg(method = "move",
                at = @At(value = "INVOKE", target = "Ljava/util/List;add(ILjava/lang/Object;)V"),
                index = 0)
     protected int move$skipHidden(int index, @Local(argsOnly = true) int direction) {
-        if (!this.resourcepackoverrides$isResourcePackModel()) {
-            return index;
-        }
-
-        List<Pack> list = this.getSelfList();
-        int currentPos = index - direction;
-        int scanIndex = direction < 0 ? index : index - 1;
-        while (scanIndex >= 0 && scanIndex < list.size()) {
-            Pack entry = list.get(scanIndex);
-            if (entry.isFixedPosition() || PackOverrideManager.isPlacementLimited(this.pack.getId(), entry.getId())) {
-                return currentPos;
-            }
-
-            if (!PackOverrideManager.isHidden(entry.getId())) {
-                return direction < 0 ? scanIndex : scanIndex + 1;
-            }
-
-            scanIndex += direction;
-        }
-
-        return currentPos;
+        return this.resourcepackoverrides$isResourcePackModel() ?
+                PackOverrideManager.findMoveIndex(this.getSelfList(), this.pack.getId(), index, direction) : index;
     }
 
     @WrapOperation(method = "toggleSelection",
@@ -113,33 +69,10 @@ abstract class PackSelectionModelEntryBaseMixin {
         }
 
         Pack pack = (Pack) value;
-        int placementIndex = PackOverrideManager.findPlacementIndex(list, pack.getId());
-        if (placementIndex >= 0) {
-            list.add(placementIndex, pack);
-            return placementIndex;
+        if (!PackOverrideManager.requiresCustomInsertion(list, pack.getId())) {
+            return original.call(position, list, value, converter, reverse);
         }
 
-        Pack.Position self = reverse ? position.opposite() : position;
-        int index;
-        if (self == Pack.Position.BOTTOM) {
-            index = 0;
-            while (index < list.size() && this.resourcepackoverrides$isHiddenOrFixed(list.get(index))) {
-                index++;
-            }
-        } else {
-            index = list.size() - 1;
-            while (index >= 0 && this.resourcepackoverrides$isHiddenOrFixed(list.get(index))) {
-                index--;
-            }
-            index++;
-        }
-
-        list.add(index, pack);
-        return index;
-    }
-
-    @Unique
-    private boolean resourcepackoverrides$isHiddenOrFixed(Pack pack) {
-        return pack.isFixedPosition() || PackOverrideManager.isHidden(pack.getId());
+        return PackOverrideManager.insertPack(list, pack, position, reverse);
     }
 }

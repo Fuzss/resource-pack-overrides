@@ -1,7 +1,7 @@
 package fuzs.resourcepackoverrides.neoforge.client;
 
 import fuzs.resourcepackoverrides.common.ResourcePackOverrides;
-import fuzs.resourcepackoverrides.common.client.handler.PackActionsHandler;
+import fuzs.resourcepackoverrides.common.client.ResourcePackOverridesClient;
 import fuzs.resourcepackoverrides.neoforge.data.client.ModLanguageProvider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.packs.PackSelectionScreen;
@@ -32,18 +32,18 @@ public class ResourcePackOverridesNeoForgeClient {
     private static void registerEventHandlers(IEventBus eventBus) {
         eventBus.addListener((final ScreenEvent.Render.Post event) -> {
             if (event.getScreen() instanceof PackSelectionScreen screen) {
-                PackActionsHandler.onBeforeRenderScreen(screen.getMinecraft(),
+                ResourcePackOverridesClient.onBeforeRenderScreen(screen.getMinecraft(),
                         screen,
                         event.getGuiGraphics());
             }
         });
         eventBus.addListener((final ScreenEvent.KeyPressed.Post event) -> {
             if (event.getScreen() instanceof PackSelectionScreen screen) {
-                PackActionsHandler.onAfterKeyPressed(screen.getMinecraft(), screen, event.getKeyEvent());
+                ResourcePackOverridesClient.onAfterKeyPressed(screen.getMinecraft(), screen, event.getKeyEvent());
             }
         });
         eventBus.addListener((final ClientTickEvent.Post event) -> {
-            PackActionsHandler.onEndClientTick(Minecraft.getInstance());
+            ResourcePackOverridesClient.onEndClientTick(Minecraft.getInstance());
         });
     }
 }

@@ -1,6 +1,7 @@
 package fuzs.resourcepackoverrides.common.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import fuzs.resourcepackoverrides.common.client.ResourcePackOverridesClient;
 import fuzs.resourcepackoverrides.common.client.handler.PackOverrideManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.repository.Pack;
@@ -29,7 +30,7 @@ abstract class PackRepositoryMixin {
             return;
         }
 
-        PackOverrideManager.applyOverrides(this.available);
+        ResourcePackOverridesClient.applyOverrides(this.available);
     }
 
     @ModifyReturnValue(method = "rebuildSelected", at = @At("TAIL"))

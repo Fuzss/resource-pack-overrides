@@ -223,7 +223,8 @@ class PackOverridesConfigTest {
                 PackOverride.EMPTY,
                 List.of(),
                 List.of(new PackOverrideEntry(List.of(new PackFilter.Name("vanilla")), protectedOverride),
-                        new PackOverrideEntry(List.of(new PackFilter.Name("disabled_pack")), disabled)));
+                        new PackOverrideEntry(List.of(new PackFilter.Name("disabled_pack")), disabled)),
+                false);
         assertTrue(config.resolveOverride("vanilla").getPackSelection().isHidden());
         assertTrue(config.resolveOverride("disabled_pack").getPackSelection().isHidden());
     }
@@ -240,9 +241,37 @@ class PackOverridesConfigTest {
         PackOverridesConfig config = new PackOverridesConfig(Optional.of(2),
                 PackOverride.EMPTY,
                 List.of(new PackFilter.Name("file/Base.zip")),
-                List.of());
+                List.of(),
+                false);
         PackConfigLoader.write(config, path);
         warnings.clear();
+        assertEquals(config, PackConfigLoader.load(warnings::add));
+        assertTrue(warnings.isEmpty());
+    }
+
+    @Test
+    void debugFlagDecodesAndRoundTrips(@TempDir Path tempDir) throws IOException {
+        assertFalse(decode("{}").debug());
+        assertTrue(decode("""
+                {
+                  "debug": true
+                }
+                """).debug());
+        PackOverridesConfig legacy = new PackOverridesConfig(Optional.empty(),
+                PackOverride.EMPTY,
+                List.of(),
+                List.of());
+        assertFalse(legacy.debug());
+
+        PackOverridesConfig config = new PackOverridesConfig(Optional.empty(),
+                PackOverride.EMPTY,
+                List.of(),
+                List.of(),
+                true);
+        TestClientAbstractions.setConfigDirectory(tempDir);
+        Path path = tempDir.resolve(PackConfigLoader.FILE_NAME);
+        PackConfigLoader.write(config, path);
+        List<String> warnings = new ArrayList<>();
         assertEquals(config, PackConfigLoader.load(warnings::add));
         assertTrue(warnings.isEmpty());
     }

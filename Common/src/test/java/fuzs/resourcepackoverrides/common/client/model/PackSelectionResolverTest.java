@@ -505,7 +505,8 @@ class PackSelectionResolverTest {
         return new PackOverridesConfig(Optional.empty(),
                 PackOverride.EMPTY,
                 List.of(),
-                List.of(entries));
+                List.of(entries),
+                false);
     }
 
     private static PackOverrideEntry entry(String packId, PackOverride override) {

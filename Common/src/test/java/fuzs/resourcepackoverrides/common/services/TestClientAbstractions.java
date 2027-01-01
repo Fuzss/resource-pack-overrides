@@ -36,9 +36,4 @@ public final class TestClientAbstractions implements ClientAbstractions {
                 existingMetadata.requestedFeatures(),
                 existingMetadata.overlays());
     }
-
-    @Override
-    public int getDebugTooltipOffset() {
-        return 0;
-    }
 }

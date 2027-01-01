@@ -14,8 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.ArrayList;
 import java.util.List;
 
-// Run after Fabric Api, or we might break mod resource packs being added.
-@Mixin(value = Options.class, priority = 2000)
+@Mixin(Options.class)
 abstract class OptionsMixin {
     @Shadow
     public List<String> resourcePacks;

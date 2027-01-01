@@ -174,22 +174,20 @@ public final class PackSelectionScreenHandler {
 
     private static void positionButtons(EditBox searchBox) {
         int buttonY = Mth.floor(searchBox.getY() + (searchBox.getHeight() - ICON_BUTTON_SIZE) / 2.0F);
-        int leftX = searchBox.getX() - BUTTON_SPACING;
-        if (restoreButton != null) {
-            leftX -= ICON_BUTTON_SIZE;
-            restoreButton.setX(leftX);
-            restoreButton.setY(buttonY);
-            leftX -= BUTTON_SPACING;
-        }
-
         if (reloadButton != null) {
-            leftX -= ICON_BUTTON_SIZE;
-            reloadButton.setX(leftX);
+            reloadButton.setX(searchBox.getX() - BUTTON_SPACING - ICON_BUTTON_SIZE);
             reloadButton.setY(buttonY);
         }
 
+        int rightX = searchBox.getX() + searchBox.getWidth() + BUTTON_SPACING;
+        if (restoreButton != null) {
+            restoreButton.setX(rightX);
+            restoreButton.setY(buttonY);
+            rightX += ICON_BUTTON_SIZE + BUTTON_SPACING;
+        }
+
         if (exportButton != null) {
-            exportButton.setX(searchBox.getX() + searchBox.getWidth() + BUTTON_SPACING);
+            exportButton.setX(rightX);
             exportButton.setY(buttonY);
         }
     }

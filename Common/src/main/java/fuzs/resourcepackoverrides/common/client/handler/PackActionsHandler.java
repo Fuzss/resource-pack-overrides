@@ -46,7 +46,7 @@ public class PackActionsHandler {
     public static final PackAction RELOAD_SETTINGS_ACTION = new PackAction(InputConstants.KEY_R, "reload_settings") {
         @Override
         boolean execute(Minecraft minecraft, PackSelectionScreen screen) {
-            PackOverrideManager.reload(minecraft.getResourcePackRepository().getAvailableIds());
+            PackOverrideManager.reload(minecraft.getResourcePackRepository().getAvailablePacks());
             screen.reload();
             return true;
         }

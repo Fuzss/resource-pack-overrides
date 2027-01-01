@@ -8,9 +8,12 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /**
- * Resolves the effective selected resource pack order from the base selection in repository order (bottom to top),
- * keeping loader child packs with their parent and enforcing placement constraints within fixed-position barriers.
- * Required packs are already inserted into the base selection by vanilla's rebuild step.
+ * Resolves the effective selected resource pack order from the base selection in repository order (bottom to top).
+ * <p>
+ * Required packs are inserted into the base selection by vanilla's rebuild step, and placement constraints are enforced
+ * within fixed-position root barriers.
+ * <p>
+ * Root parent packs are expanded with their direct loader children, which always follow their parent.
  */
 public final class PackSelectionResolver {
 
@@ -26,32 +29,31 @@ public final class PackSelectionResolver {
 
         Set<String> availableIds = new LinkedHashSet<>(availablePacksById.keySet());
         List<String> baseSelectedIds = baseSelectedPacks.stream().map(Pack::getId).toList();
-        Map<String, String> parentByChild = mapParentByChild(children);
-        Set<String> dropped = collectDroppedPacks(availableIds, overrides, protectedIds, children);
-        List<String> rootOrder = buildRootOrder(availableIds, baseSelectedIds, dropped, parentByChild);
-        List<String> resolved = addRoots(rootOrder, availableIds, dropped, children);
-        enforcePlacementConstraints(resolved, availablePacksById, overrides, children, warnings);
+        Set<String> childIds = getChildIds(children);
+        Set<String> dropped = collectDroppedPacks(overrides, protectedIds);
+        List<String> rootOrder = buildRootOrder(availableIds, baseSelectedIds, dropped, childIds);
+        List<String> resolved = addRoots(rootOrder, availableIds, children);
+        enforcePlacementConstraints(resolved, availablePacksById, overrides, children, childIds, warnings);
         return resolved.stream().map(availablePacksById::get).toList();
     }
 
-    private static Set<String> collectDroppedPacks(Set<String> availableIds, PackOverridesModel overrides, Set<String> protectedIds, Map<String, List<String>> children) {
+    private static Set<String> collectDroppedPacks(PackOverridesModel overrides, Set<String> protectedIds) {
         Set<String> dropped = new HashSet<>();
-        for (String id : availableIds) {
+        for (String id : overrides.getOverrides().keySet()) {
             if (overrides.get(id).getPackSelection().type() == PackSelection.Type.DISABLED
                     && !protectedIds.contains(id)) {
-                dropped.addAll(PackPlacementHelper.getGroup(id, availableIds, Set.of(), children));
+                dropped.add(id);
             }
         }
 
         return dropped;
     }
 
-    private static List<String> buildRootOrder(Set<String> availableIds, List<String> baseSelectedIds, Set<String> dropped, Map<String, String> parentByChild) {
+    private static List<String> buildRootOrder(Set<String> availableIds, List<String> baseSelectedIds, Set<String> dropped, Set<String> childIds) {
         List<String> roots = new ArrayList<>();
         Set<String> baseIds = new HashSet<>();
         for (String id : baseSelectedIds) {
-            if (availableIds.contains(id) && !dropped.contains(id) && !parentByChild.containsKey(id)
-                    && baseIds.add(id)) {
+            if (availableIds.contains(id) && !dropped.contains(id) && !childIds.contains(id) && baseIds.add(id)) {
                 roots.add(id);
             }
         }
@@ -59,12 +61,12 @@ public final class PackSelectionResolver {
         return roots;
     }
 
-    private static List<String> addRoots(List<String> rootOrder, Set<String> availableIds, Set<String> dropped, Map<String, List<String>> children) {
-        // expand each loader child group once with its parent, skipping dropped packs and ids already included
+    private static List<String> addRoots(List<String> rootOrder, Set<String> availableIds, Map<String, List<String>> children) {
+        // expand each loader child group once with its parent, skipping ids already included
         List<String> resolved = new ArrayList<>();
         Set<String> resolvedIds = new HashSet<>();
         for (String id : rootOrder) {
-            for (String member : PackPlacementHelper.getGroup(id, availableIds, dropped, children)) {
+            for (String member : PackPlacementHelper.getGroup(id, availableIds, children)) {
                 if (resolvedIds.add(member)) {
                     resolved.add(member);
                 }
@@ -74,13 +76,13 @@ public final class PackSelectionResolver {
         return resolved;
     }
 
-    private static void enforcePlacementConstraints(List<String> resolved, Map<String, Pack> availablePacks, PackOverridesModel overrides, Map<String, List<String>> children, Consumer<String> warnings) {
+    private static void enforcePlacementConstraints(List<String> resolved, Map<String, Pack> availablePacks, PackOverridesModel overrides, Map<String, List<String>> children, Set<String> childIds, Consumer<String> warnings) {
         if (!hasPlacementConstraints(resolved, overrides)) {
             return;
         }
 
-        // fixed packs and their groups act as barriers; constraints crossing one are ignored with a warning
-        Set<String> fixedIds = findFixedIds(resolved, overrides, availablePacks, children);
+        // fixed root packs and their child groups act as barriers; constraints crossing one are ignored with a warning
+        Set<String> fixedIds = findFixedIds(resolved, overrides, availablePacks, children, childIds);
         warnIgnoredConstraints(resolved, fixedIds, overrides, warnings);
         int segmentStart = 0;
         for (int i = 0; i < resolved.size(); i++) {
@@ -103,11 +105,11 @@ public final class PackSelectionResolver {
         return false;
     }
 
-    private static Set<String> findFixedIds(List<String> resolved, PackOverridesModel overrides, Map<String, Pack> availablePacks, Map<String, List<String>> children) {
+    private static Set<String> findFixedIds(List<String> resolved, PackOverridesModel overrides, Map<String, Pack> availablePacks, Map<String, List<String>> children, Set<String> childIds) {
         Set<String> fixedIds = new HashSet<>();
         for (String id : resolved) {
-            if (isFixed(id, overrides, availablePacks)) {
-                fixedIds.addAll(PackPlacementHelper.getGroup(id, resolved, Set.of(), children));
+            if (!childIds.contains(id) && isFixed(id, overrides, availablePacks)) {
+                fixedIds.addAll(PackPlacementHelper.getGroup(id, resolved, children));
             }
         }
 
@@ -213,15 +215,11 @@ public final class PackSelectionResolver {
     }
 
     private static boolean moveAdjacent(List<String> segment, String subjectId, List<String> anchors, boolean afterAnchor, Map<String, List<String>> children) {
-        List<String> subjectGroup = PackPlacementHelper.getGroup(subjectId, segment, Set.of(), children);
+        List<String> subjectGroup = PackPlacementHelper.getGroup(subjectId, segment, children);
         // clear all anchors by moving against the extreme one: topmost for after-anchor, bottommost for before-anchor
         String extremeAnchor = null;
         int extremeIndex = afterAnchor ? -1 : Integer.MAX_VALUE;
         for (String anchorId : anchors) {
-            if (subjectGroup.contains(anchorId)) {
-                return false;
-            }
-
             int index = segment.indexOf(anchorId);
             if (index < 0) {
                 continue;
@@ -237,12 +235,8 @@ public final class PackSelectionResolver {
             return false;
         }
 
-        if (PackPlacementHelper.getGroup(extremeAnchor, segment, Set.of(), children).contains(subjectId)) {
-            return false;
-        }
-
         segment.removeAll(subjectGroup);
-        List<String> anchorGroup = PackPlacementHelper.getGroup(extremeAnchor, segment, Set.of(), children);
+        List<String> anchorGroup = PackPlacementHelper.getGroup(extremeAnchor, segment, children);
         int insertIndex;
         if (afterAnchor) {
             int last = -1;
@@ -268,14 +262,12 @@ public final class PackSelectionResolver {
         return overrides.get(id).fixedPosition().orElse(availablePacks.get(id).isFixedPosition());
     }
 
-    private static Map<String, String> mapParentByChild(Map<String, List<String>> children) {
-        Map<String, String> parentByChild = new HashMap<>();
-        for (Map.Entry<String, List<String>> entry : children.entrySet()) {
-            for (String child : entry.getValue()) {
-                parentByChild.put(child, entry.getKey());
-            }
+    private static Set<String> getChildIds(Map<String, List<String>> children) {
+        Set<String> childIds = new HashSet<>();
+        for (List<String> packChildren : children.values()) {
+            childIds.addAll(packChildren);
         }
 
-        return parentByChild;
+        return childIds;
     }
 }

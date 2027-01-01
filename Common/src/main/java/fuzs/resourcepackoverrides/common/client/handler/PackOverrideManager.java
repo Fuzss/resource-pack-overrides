@@ -28,14 +28,16 @@ public final class PackOverrideManager {
         // NO-OP
     }
 
-    public static void reload(Collection<String> availableIds) {
-        reload(availableIds, ResourcePackOverrides.LOGGER::warn);
+    public static void reload(Collection<Pack> availablePacks) {
+        reload(availablePacks, ResourcePackOverrides.LOGGER::warn);
     }
 
-    public static void reload(Collection<String> availableIds, Consumer<String> warnings) {
+    public static void reload(Collection<Pack> availablePacks, Consumer<String> warnings) {
+        Map<String, List<String>> children = getChildren(availablePacks);
+        Set<String> targetableIds = getTargetableIds(availablePacks, children);
         PackConfigLoader.reload(warnings);
         failedReloads = 0;
-        model = buildModel(availableIds, warnings);
+        model = buildModel(targetableIds, warnings);
     }
 
     public static PackOverridesModel getModel() {
@@ -47,19 +49,25 @@ public final class PackOverrideManager {
     }
 
     public static void applyOverrides(Map<String, Pack> availablePacks, Consumer<String> warnings) {
+        Map<String, List<String>> children = getChildren(availablePacks.values());
+        Set<String> targetableIds = getTargetableIds(availablePacks.values(), children);
         Map<String, Boolean> originalRequiredBuilder = new HashMap<>();
         for (Pack pack : availablePacks.values()) {
-            originalRequiredBuilder.put(pack.getId(), pack.isRequired());
+            if (targetableIds.contains(pack.getId())) {
+                originalRequiredBuilder.put(pack.getId(), pack.isRequired());
+            }
         }
 
         originalRequired = Map.copyOf(originalRequiredBuilder);
-        if (model == null || !model.getOverrides().keySet().equals(availablePacks.keySet())) {
-            model = buildModel(availablePacks.keySet(), warnings);
+        if (model == null || !model.getOverrides().keySet().equals(targetableIds)) {
+            model = buildModel(targetableIds, warnings);
         }
 
         boolean includeConfiguredPacks = !isFailedReloadLimitExceeded();
         for (Pack pack : availablePacks.values()) {
-            model.get(pack.getId()).apply(pack, includeConfiguredPacks, warnings);
+            if (targetableIds.contains(pack.getId())) {
+                model.get(pack.getId()).apply(pack, includeConfiguredPacks, warnings);
+            }
         }
     }
 
@@ -97,16 +105,12 @@ public final class PackOverrideManager {
         PackOverridesModel overrides = getModel();
         List<String> defaultPackIds = overrides.getDefaultPacks();
         Map<String, List<String>> children = getChildren(repository.getAvailablePacks());
-        Set<String> childIds = new HashSet<>();
-        for (List<String> packChildren : children.values()) {
-            childIds.addAll(packChildren);
-        }
-
+        Set<String> targetableIds = getTargetableIds(repository.getAvailablePacks(), children);
         Set<String> protectedIds = ClientAbstractions.INSTANCE.getProtectedIds();
         List<String> defaultSelection = new ArrayList<>(defaultPackIds.size());
         for (int i = defaultPackIds.size() - 1; i >= 0; i--) {
             String id = defaultPackIds.get(i);
-            if (!repository.isAvailable(id) || childIds.contains(id)) {
+            if (!targetableIds.contains(id)) {
                 continue;
             }
 
@@ -126,7 +130,7 @@ public final class PackOverrideManager {
      */
     public static void syncResolvedResourcePacks(PackRepository repository, List<String> resolvedPacks, List<String> resolvedIncompatiblePacks) {
         for (Pack pack : repository.getSelectedPacks()) {
-            if (!pack.isFixedPosition()) {
+            if (!pack.isFixedPosition() && !ClientAbstractions.INSTANCE.isHidden(pack)) {
                 resolvedPacks.add(pack.getId());
                 if (!pack.getCompatibility().isCompatible()) {
                     resolvedIncompatiblePacks.add(pack.getId());
@@ -158,31 +162,41 @@ public final class PackOverrideManager {
     }
 
     public static int findPlacementIndex(List<Pack> targetList, String subjectId) {
-        return PackPlacementHelper.findPlacementIndex(getModel(), targetList, subjectId, getChildren(targetList));
+        return PackPlacementHelper.findPlacementIndex(getModel(), targetList, subjectId);
     }
 
-    private static PackOverridesModel buildModel(Collection<String> availableIds, Consumer<String> warnings) {
-        return PackOverridesModel.resolve(PackConfigLoader.get(), availableIds, warnings);
+    private static PackOverridesModel buildModel(Collection<String> targetableIds, Consumer<String> warnings) {
+        return PackOverridesModel.resolve(PackConfigLoader.get(), targetableIds, warnings);
+    }
+
+    private static Set<String> getTargetableIds(Collection<Pack> availablePacks, Map<String, List<String>> children) {
+        Set<String> childIds = new HashSet<>();
+        for (List<String> packChildren : children.values()) {
+            childIds.addAll(packChildren);
+        }
+
+        Set<String> targetableIds = new LinkedHashSet<>();
+        for (Pack pack : availablePacks) {
+            if (!ClientAbstractions.INSTANCE.isHidden(pack) && !childIds.contains(pack.getId())) {
+                targetableIds.add(pack.getId());
+            }
+        }
+
+        return targetableIds;
     }
 
     private static Map<String, List<String>> getChildren(Collection<Pack> packs) {
         Map<String, List<String>> children = new HashMap<>();
         for (Pack pack : packs) {
-            collectChildren(pack, children);
+            List<String> childIds = ClientAbstractions.INSTANCE.getChildren(pack)
+                    .stream()
+                    .map(Pack::getId)
+                    .toList();
+            if (!childIds.isEmpty()) {
+                children.put(pack.getId(), childIds);
+            }
         }
 
         return children;
-    }
-
-    private static void collectChildren(Pack pack, Map<String, List<String>> children) {
-        if (children.containsKey(pack.getId())) {
-            return;
-        }
-
-        List<Pack> packChildren = ClientAbstractions.INSTANCE.getChildren(pack);
-        children.put(pack.getId(), packChildren.stream().map(Pack::getId).toList());
-        for (Pack child : packChildren) {
-            collectChildren(child, children);
-        }
     }
 }

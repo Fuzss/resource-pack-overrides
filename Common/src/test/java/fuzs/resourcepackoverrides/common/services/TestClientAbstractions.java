@@ -15,11 +15,6 @@ public final class TestClientAbstractions implements ClientAbstractions {
     }
 
     @Override
-    public ModLoader getModLoader() {
-        return ModLoader.FABRIC;
-    }
-
-    @Override
     public Path getConfigDirectory() {
         return configDirectory;
     }
@@ -40,5 +35,10 @@ public final class TestClientAbstractions implements ClientAbstractions {
                 packCompatibility,
                 existingMetadata.requestedFeatures(),
                 existingMetadata.overlays());
+    }
+
+    @Override
+    public int getDebugTooltipOffset() {
+        return 0;
     }
 }
